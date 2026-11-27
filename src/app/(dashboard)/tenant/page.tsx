@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { QuotaMeter } from "@/components/shared/quota-meter";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
+import { DemoAccountsBanner } from "@/components/shared/demo-accounts-banner";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -79,6 +80,8 @@ export default function TenantOverviewPage() {
 
   return (
     <div className="space-y-6">
+      <DemoAccountsBanner />
+
       <PageHeader
         title="Organization Dashboard"
         description="Monitor your active subscription limits, team members, and ongoing project deliveries."

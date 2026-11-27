@@ -25,12 +25,14 @@ import {
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
+import { DEMO_ACCOUNTS } from "@/lib/constants";
 
 export function DashboardHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, login, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
 
   const currentRole: USER_ROLES = pathname.startsWith("/admin")
     ? USER_ROLES.SUPER_ADMIN
@@ -47,11 +49,26 @@ export function DashboardHeader() {
 
   const displayName = user?.name || roleLabel;
 
-  const handleRoleSwitch = (target: "admin" | "tenant" | "user") => {
-    if (target === "admin") router.push("/admin");
-    else if (target === "tenant") router.push("/tenant");
-    else router.push("/user");
-    toast.info(`Switched view to ${target.toUpperCase()} Dashboard`);
+  const handleAccountSwitch = async (accountKey: "admin" | "tenant-1" | "tenant-2" | "user") => {
+    const acc = DEMO_ACCOUNTS.find((a) => a.id === accountKey);
+    if (!acc) return;
+
+    if (user?.email === acc.email) {
+      router.push(acc.route);
+      return;
+    }
+
+    setSwitching(true);
+    toast.loading(`Switching session to ${acc.name}...`, { id: "switch-login" });
+    try {
+      await login(acc.email, acc.password);
+      toast.success(`Switched to ${acc.name}!`, { id: "switch-login" });
+      router.push(acc.route);
+    } catch {
+      toast.error(`Could not log in as ${acc.name}`, { id: "switch-login" });
+    } finally {
+      setSwitching(false);
+    }
   };
 
   return (
@@ -81,40 +98,62 @@ export function DashboardHeader() {
         </div>
       </div>
 
-      {/* Right: Quick Role Switcher + User Menu */}
-      <div className="flex items-center gap-3">
-        {/* Quick Role Switcher */}
+      {/* Right: Quick Role Switcher + Credentials Button + User Menu */}
+      <div className="flex items-center gap-2.5">
+        {/* Quick Role & Account Switcher (Includes Tenant 1 and Tenant 2) */}
         <div className="flex items-center bg-slate-100 p-1 rounded-lg text-xs font-medium border border-slate-200">
-          <span className="text-[11px] text-slate-400 px-2 font-semibold hidden lg:inline">
-            ROLE:
+          <span className="text-[10px] text-slate-400 px-1.5 font-bold hidden xl:inline uppercase">
+            SWITCH:
           </span>
           <button
-            onClick={() => handleRoleSwitch("admin")}
-            className={`px-2.5 py-1 rounded-md transition-all ${
-              currentRole === USER_ROLES.SUPER_ADMIN
-                ? "bg-white text-purple-700 shadow-2xs font-semibold"
+            type="button"
+            disabled={switching}
+            onClick={() => handleAccountSwitch("admin")}
+            className={`px-2 py-1 rounded-md transition-all ${
+              currentRole === USER_ROLES.SUPER_ADMIN && user?.role === USER_ROLES.SUPER_ADMIN
+                ? "bg-white text-purple-700 shadow-2xs font-bold"
                 : "text-slate-600 hover:text-slate-900"
             }`}
+            title="Switch to Super Admin (admin@gmail.com)"
           >
             Admin
           </button>
           <button
-            onClick={() => handleRoleSwitch("tenant")}
-            className={`px-2.5 py-1 rounded-md transition-all ${
-              currentRole === USER_ROLES.TENANT
-                ? "bg-white text-blue-700 shadow-2xs font-semibold"
+            type="button"
+            disabled={switching}
+            onClick={() => handleAccountSwitch("tenant-1")}
+            className={`px-2 py-1 rounded-md transition-all ${
+              user?.email === "moshfiqurrahman16@gmail.com"
+                ? "bg-white text-blue-700 shadow-2xs font-bold"
                 : "text-slate-600 hover:text-slate-900"
             }`}
+            title="Switch to Tenant 1 (moshfiqurrahman16@gmail.com)"
           >
-            Tenant
+            Tenant 1
           </button>
           <button
-            onClick={() => handleRoleSwitch("user")}
-            className={`px-2.5 py-1 rounded-md transition-all ${
-              currentRole === USER_ROLES.USER
-                ? "bg-white text-slate-900 shadow-2xs font-semibold"
+            type="button"
+            disabled={switching}
+            onClick={() => handleAccountSwitch("tenant-2")}
+            className={`px-2 py-1 rounded-md transition-all ${
+              user?.email === "moshfiqurrahman37@gmail.com"
+                ? "bg-white text-indigo-700 shadow-2xs font-bold"
                 : "text-slate-600 hover:text-slate-900"
             }`}
+            title="Switch to Tenant 2 (moshfiqurrahman37@gmail.com)"
+          >
+            Tenant 2
+          </button>
+          <button
+            type="button"
+            disabled={switching}
+            onClick={() => handleAccountSwitch("user")}
+            className={`px-2 py-1 rounded-md transition-all ${
+              user?.email === "studentemam@gmail.com"
+                ? "bg-white text-emerald-700 shadow-2xs font-bold"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+            title="Switch to Team Member (studentemam@gmail.com)"
           >
             Member
           </button>

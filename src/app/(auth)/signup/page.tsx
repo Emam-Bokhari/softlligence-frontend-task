@@ -7,7 +7,6 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { ArrowRight, Lock, Mail, User, Building2, Loader2 } from "lucide-react";
 import { authService } from "@/services/auth.service";
@@ -20,7 +19,6 @@ export default function SignupPage() {
     email: "",
     password: "",
     confirmPassword: "",
-    gender: "male",
   });
   const [loading, setLoading] = useState(false);
 
@@ -45,7 +43,6 @@ export default function SignupPage() {
         password: formData.password,
         confirmPassword: formData.confirmPassword,
         role: "tenant",
-        gender: formData.gender,
       });
 
       toast.success(
@@ -148,25 +145,6 @@ export default function SignupPage() {
                 />
               </div>
             </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="gender" className="text-xs font-semibold text-slate-700">
-              Gender
-            </Label>
-            <Select
-              value={formData.gender}
-              onValueChange={(val) => setFormData({ ...formData, gender: val })}
-            >
-              <SelectTrigger id="gender" className="text-sm">
-                <SelectValue placeholder="Select gender" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="male">Male</SelectItem>
-                <SelectItem value="female">Female</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
         </CardContent>
 

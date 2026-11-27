@@ -7,6 +7,7 @@ import { StatCard } from "@/components/shared/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RoleBadge, UserStatusBadge } from "@/components/shared/status-badge";
+import { DemoAccountsBanner } from "@/components/shared/demo-accounts-banner";
 import { analyticsService } from "@/services/analytics.service";
 import { subscriptionService } from "@/services/subscription.service";
 import { IAdminStats, ISubscriptionPlan } from "@/types";
@@ -63,6 +64,8 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="space-y-6">
+      <DemoAccountsBanner />
+
       <PageHeader
         title="Admin Overview"
         description="Live system-wide performance, tenant distribution, and subscription statistics."

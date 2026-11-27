@@ -9,10 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { ArrowRight, Lock, Mail, Sparkles, Loader2 } from "lucide-react";
+import { ArrowRight, Lock, Mail, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { getErrorMessage } from "@/lib/api-client";
 import { USER_ROLES } from "@/types";
+
 
 export default function LoginPage() {
   const router = useRouter();
@@ -47,19 +48,23 @@ export default function LoginPage() {
     }
   };
 
-  const fillDemoRole = (role: "admin" | "tenant" | "user") => {
-    if (role === "admin") {
+  const fillDemoRole = (roleKey: "admin" | "tenant-1" | "tenant-2" | "user") => {
+    if (roleKey === "admin") {
       setEmail("admin@gmail.com");
       setPassword("Admin@123");
       toast.info("Filled Super Admin credentials");
-    } else if (role === "tenant") {
-      setEmail("jane@acmeworks.io");
-      setPassword("Tenant@1234");
-      toast.info("Filled Tenant demo credentials");
+    } else if (roleKey === "tenant-1") {
+      setEmail("moshfiqurrahman16@gmail.com");
+      setPassword("hello@123");
+      toast.info("Filled Tenant 1 credentials");
+    } else if (roleKey === "tenant-2") {
+      setEmail("moshfiqurrahman37@gmail.com");
+      setPassword("Password123!");
+      toast.info("Filled Tenant 2 credentials");
     } else {
-      setEmail("alex@acmeworks.io");
-      setPassword("Member@1234");
-      toast.info("Filled Team Member demo credentials");
+      setEmail("studentemam@gmail.com");
+      setPassword("team@123");
+      toast.info("Filled Team Member credentials");
     }
   };
 
@@ -76,31 +81,44 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">
-          {/* Quick Role Fillers */}
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Quick Demo Fill:</span>
+          {/* Quick Role Fillers (Updated with 2 Tenants) */}
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+              <span className="flex items-center gap-1.5">
+                Quick Demo Fill:
+              </span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               <button
                 type="button"
                 onClick={() => fillDemoRole("admin")}
-                className="px-2 py-1 text-xs font-medium rounded bg-white hover:bg-purple-50 text-purple-700 border border-slate-200 shadow-2xs transition-colors"
+                className="px-2 py-1.5 text-xs font-medium rounded-lg bg-white hover:bg-purple-50 text-purple-700 border border-slate-200 shadow-2xs transition-colors truncate"
+                title="admin@gmail.com"
               >
-                Super Admin
+                Admin
               </button>
               <button
                 type="button"
-                onClick={() => fillDemoRole("tenant")}
-                className="px-2 py-1 text-xs font-medium rounded bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 shadow-2xs transition-colors"
+                onClick={() => fillDemoRole("tenant-1")}
+                className="px-2 py-1.5 text-xs font-medium rounded-lg bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 shadow-2xs transition-colors truncate"
+                title="moshfiqurrahman16@gmail.com"
               >
-                Tenant
+                Tenant 1
+              </button>
+              <button
+                type="button"
+                onClick={() => fillDemoRole("tenant-2")}
+                className="px-2 py-1.5 text-xs font-medium rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 border border-slate-200 shadow-2xs transition-colors truncate"
+                title="moshfiqurrahman37@gmail.com"
+              >
+                Tenant 2
               </button>
               <button
                 type="button"
                 onClick={() => fillDemoRole("user")}
-                className="px-2 py-1 text-xs font-medium rounded bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs transition-colors"
+                className="px-2 py-1.5 text-xs font-medium rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200 shadow-2xs transition-colors truncate"
+                title="studentemam@gmail.com"
               >
                 Member
               </button>
