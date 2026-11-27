@@ -1,0 +1,112 @@
+// Global TypeScript interfaces matching backend models & API schema
+
+export enum USER_ROLES {
+  SUPER_ADMIN = "super_admin",
+  ADMIN = "admin",
+  TENANT = "tenant",
+  USER = "user",
+}
+
+export enum GENDER {
+  MALE = "male",
+  FEMALE = "female",
+  OTHER = "other",
+}
+
+export enum STATUS {
+  ACTIVE = "active",
+  INACTIVE = "inactive",
+}
+
+export enum PROJECT_STATUS {
+  PLANNING = "planning",
+  IN_PROGRESS = "in_progress",
+  COMPLETED = "completed",
+  ON_HOLD = "on_hold",
+}
+
+export enum SUBSCRIPTION_STATUS {
+  ACTIVE = "active",
+  INACTIVE = "inactive",
+  EXPIRED = "expired",
+}
+
+export enum PLAN_DURATION {
+  MONTHLY = "monthly",
+  YEARLY = "yearly",
+}
+
+export interface IPlanFeatures {
+  maxUsers: number;
+  maxProjects: number;
+  canUpdateProgress: boolean;
+}
+
+export interface ISubscriptionPlan {
+  _id: string;
+  name: string;
+  description: string;
+  price: number;
+  duration: PLAN_DURATION;
+  features: IPlanFeatures;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IUser {
+  _id: string;
+  name: string;
+  email: string;
+  role: USER_ROLES;
+  gender?: GENDER;
+  status: STATUS;
+  verified: boolean;
+  tenantId?: string | { _id: string; name: string; email: string };
+  subscriptionPlanId?: string | ISubscriptionPlan;
+  subscriptionStatus?: SUBSCRIPTION_STATUS;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface IProject {
+  _id: string;
+  title: string;
+  description?: string;
+  status: PROJECT_STATUS;
+  progress: number;
+  tenantId: string | { _id: string; name: string; email: string };
+  assignedUsers: (string | { _id: string; name: string; email: string })[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface IUsageQuota {
+  used: number;
+  max: number;
+  remaining: number;
+}
+
+export interface IPlanUsageMetrics {
+  hasActiveSubscription: boolean;
+  status: SUBSCRIPTION_STATUS | null;
+  message?: string;
+  plan: ISubscriptionPlan | null;
+  usage: {
+    users: IUsageQuota;
+    projects: IUsageQuota;
+  };
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  meta?: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPage: number;
+  };
+  data: T;
+}

@@ -1,0 +1,182 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { toast } from "sonner";
+import { ArrowRight, Lock, Mail, Sparkles } from "lucide-react";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) {
+      toast.error("Please enter email and password");
+      return;
+    }
+
+    setLoading(true);
+    setTimeout(() => {
+      setLoading(false);
+      // Auto-route by email demo for testing
+      if (email.includes("admin")) {
+        toast.success("Welcome, Administrator!");
+        router.push("/admin");
+      } else if (email.includes("jane") || email.includes("tenant")) {
+        toast.success("Welcome back, Tenant Manager!");
+        router.push("/tenant");
+      } else {
+        toast.success("Welcome back, Team Member!");
+        router.push("/user");
+      }
+    }, 600);
+  };
+
+  const fillDemoRole = (role: "admin" | "tenant" | "user") => {
+    if (role === "admin") {
+      setEmail("admin@platform.com");
+      setPassword("Admin@1234");
+      toast.info("Filled Admin demo credentials");
+    } else if (role === "tenant") {
+      setEmail("jane@acmeworks.io");
+      setPassword("Tenant@1234");
+      toast.info("Filled Tenant demo credentials");
+    } else {
+      setEmail("alex@acmeworks.io");
+      setPassword("Member@1234");
+      toast.info("Filled Team Member demo credentials");
+    }
+  };
+
+  return (
+    <Card className="border-slate-200/90 shadow-sm bg-white">
+      <CardHeader className="space-y-1 text-center">
+        <CardTitle className="text-2xl font-bold tracking-tight text-slate-900">
+          Sign In
+        </CardTitle>
+        <CardDescription className="text-sm text-slate-500">
+          Enter your credentials to access your dashboard
+        </CardDescription>
+      </CardHeader>
+
+      <form onSubmit={handleSubmit}>
+        <CardContent className="space-y-4">
+          {/* Quick Role Fillers for easy testing */}
+          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-2">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Quick Demo Fill:</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => fillDemoRole("admin")}
+                className="px-2 py-1 text-xs font-medium rounded bg-white hover:bg-purple-50 text-purple-700 border border-slate-200 shadow-2xs transition-colors"
+              >
+                Admin
+              </button>
+              <button
+                type="button"
+                onClick={() => fillDemoRole("tenant")}
+                className="px-2 py-1 text-xs font-medium rounded bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 shadow-2xs transition-colors"
+              >
+                Tenant
+              </button>
+              <button
+                type="button"
+                onClick={() => fillDemoRole("user")}
+                className="px-2 py-1 text-xs font-medium rounded bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs transition-colors"
+              >
+                Member
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email" className="text-xs font-semibold text-slate-700">
+              Email Address
+            </Label>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                id="email"
+                type="email"
+                placeholder="name@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="pl-9 text-sm"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password" className="text-xs font-semibold text-slate-700">
+                Password
+              </Label>
+              <Link
+                href="/forget-password"
+                className="text-xs font-medium text-indigo-600 hover:text-indigo-500 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Input
+                id="password"
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="pl-9 text-sm"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2 pt-1">
+            <Checkbox id="remember" />
+            <Label
+              htmlFor="remember"
+              className="text-xs font-medium text-slate-600 cursor-pointer"
+            >
+              Remember this device for 30 days
+            </Label>
+          </div>
+        </CardContent>
+
+        <CardFooter className="flex flex-col space-y-4 pt-2">
+          <Button
+            type="submit"
+            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
+            disabled={loading}
+          >
+            {loading ? "Signing in..." : "Sign In"}
+            <ArrowRight className="w-4 h-4 ml-1.5" />
+          </Button>
+
+          <div className="text-center text-xs text-slate-600">
+            Don&apos;t have an organization account?{" "}
+            <Link
+              href="/signup"
+              className="font-semibold text-indigo-600 hover:text-indigo-500 hover:underline"
+            >
+              Register Tenant
+            </Link>
+          </div>
+        </CardFooter>
+      </form>
+    </Card>
+  );
+}
