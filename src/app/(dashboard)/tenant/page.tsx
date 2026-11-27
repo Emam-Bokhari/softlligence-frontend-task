@@ -5,14 +5,14 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { QuotaMeter } from "@/components/shared/quota-meter";
-import { ProjectStatusBadge, UserStatusBadge } from "@/components/shared/status-badge";
+import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { projectService } from "@/services/project.service";
-import { userService } from "@/services/user.service";
 import { subscriptionService } from "@/services/subscription.service";
-import { IProject, IUser, IPlanUsageMetrics, PROJECT_STATUS } from "@/types";
+import { analyticsService } from "@/services/analytics.service";
+import { IProject, IPlanUsageMetrics, ITenantStats } from "@/types";
 import {
   FolderGit2,
   Users,
@@ -21,27 +21,29 @@ import {
   ArrowRight,
   CheckCircle2,
   Loader2,
+  Clock,
+  Activity,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api-client";
 
 export default function TenantOverviewPage() {
+  const [stats, setStats] = useState<ITenantStats | null>(null);
   const [projects, setProjects] = useState<IProject[]>([]);
-  const [members, setMembers] = useState<IUser[]>([]);
   const [metrics, setMetrics] = useState<IPlanUsageMetrics | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchTenantData = useCallback(async () => {
     setLoading(true);
     try {
-      const [projRes, usersRes, planRes] = await Promise.all([
+      const [statsRes, projRes, planRes] = await Promise.all([
+        analyticsService.getTenantStats(),
         projectService.getProjects().catch(() => ({ data: [] })),
-        userService.getUsers().catch(() => ({ data: [] })),
         subscriptionService.getMyPlan().catch(() => ({ data: null })),
       ]);
 
+      setStats(statsRes.data || null);
       setProjects(projRes.data || []);
-      setMembers(usersRes.data || []);
       setMetrics(planRes.data);
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -55,7 +57,25 @@ export default function TenantOverviewPage() {
   }, [fetchTenantData]);
 
   const activePlan = metrics?.plan;
-  const completedCount = projects.filter((p) => p.status === PROJECT_STATUS.COMPLETED).length;
+  const projectCounts = stats?.projectCounts || {
+    planning: 0,
+    inProgress: 0,
+    completed: 0,
+    onHold: 0,
+  };
+  const totalProjects =
+    projectCounts.planning +
+    projectCounts.inProgress +
+    projectCounts.completed +
+    projectCounts.onHold;
+
+  const teamCounts = stats?.teamCount || {
+    total: 0,
+    active: 0,
+    inactive: 0,
+  };
+
+  const recentActivities = stats?.recentActivities || [];
 
   return (
     <div className="space-y-6">
@@ -104,13 +124,13 @@ export default function TenantOverviewPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full lg:w-3/5">
               <QuotaMeter
                 label="Team Members Limit"
-                used={metrics?.usage?.users?.used || members.length}
+                used={metrics?.usage?.users?.used || teamCounts.total}
                 max={metrics?.usage?.users?.max || activePlan?.features?.maxUsers || 3}
                 unit="Members"
               />
               <QuotaMeter
                 label="Projects Limit"
-                used={metrics?.usage?.projects?.used || projects.length}
+                used={metrics?.usage?.projects?.used || totalProjects}
                 max={metrics?.usage?.projects?.max || activePlan?.features?.maxProjects || 3}
                 unit="Projects"
               />
@@ -119,37 +139,45 @@ export default function TenantOverviewPage() {
         </CardContent>
       </Card>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Stat Cards from GET /analytics/tenant-stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          title="Active Projects"
-          value={loading ? "..." : projects.length}
-          description="In delivery pipeline"
+          title="Total Projects"
+          value={loading ? "..." : totalProjects}
+          description={`${projectCounts.inProgress} active in pipeline`}
           icon={FolderGit2}
           iconColor="text-indigo-600"
           bgColor="bg-indigo-50"
         />
         <StatCard
           title="Team Members"
-          value={loading ? "..." : members.length}
-          description="In organization"
+          value={loading ? "..." : teamCounts.total}
+          description={`${teamCounts.active} active members`}
           icon={Users}
           iconColor="text-blue-600"
           bgColor="bg-blue-50"
         />
         <StatCard
           title="Completed Projects"
-          value={loading ? "..." : completedCount}
+          value={loading ? "..." : projectCounts.completed}
           description="Milestones delivered"
           icon={CheckCircle2}
           iconColor="text-emerald-600"
           bgColor="bg-emerald-50"
         />
+        <StatCard
+          title="Planning / On Hold"
+          value={loading ? "..." : projectCounts.planning + projectCounts.onHold}
+          description={`${projectCounts.planning} planning, ${projectCounts.onHold} on hold`}
+          icon={Clock}
+          iconColor="text-amber-600"
+          bgColor="bg-amber-50"
+        />
       </div>
 
-      {/* Projects and Team Quick View */}
+      {/* Projects and Live Activity Feed */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Projects Table */}
+        {/* Recent Projects Table */}
         <Card className="lg:col-span-2 border-slate-200">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
@@ -215,44 +243,54 @@ export default function TenantOverviewPage() {
           </CardContent>
         </Card>
 
-        {/* Team Members List */}
+        {/* Recent Activity Feed (recentActivities from GET /analytics/tenant-stats) */}
         <Card className="border-slate-200">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
-              <CardTitle className="text-base font-semibold text-slate-900">
-                Team Roster
+              <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-1.5">
+                <Activity className="w-4 h-4 text-indigo-600" />
+                Live Activities
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
-                {members.length} members
+                Latest updates in your organization
               </CardDescription>
             </div>
-            <Button variant="outline" size="sm" asChild className="text-xs">
-              <Link href="/tenant/team">Manage</Link>
-            </Button>
           </CardHeader>
           <CardContent className="space-y-3">
             {loading ? (
               <div className="p-6 text-center text-slate-400 flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
-                <span>Loading team...</span>
+                <span>Loading activities...</span>
               </div>
-            ) : members.length === 0 ? (
+            ) : recentActivities.length === 0 ? (
               <div className="p-6 text-center text-slate-400 text-xs">
-                No team members added yet.
+                No recent activity recorded yet.
               </div>
             ) : (
-              members.slice(0, 4).map((member) => (
-                <div
-                  key={member._id}
-                  className="flex items-center justify-between p-2.5 rounded-lg border border-slate-100 bg-slate-50/50"
-                >
-                  <div>
-                    <div className="font-semibold text-xs text-slate-800">{member.name}</div>
-                    <div className="text-[11px] text-slate-500">{member.email}</div>
+              <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+                {recentActivities.map((act) => (
+                  <div
+                    key={act._id}
+                    className="p-3 rounded-lg border border-slate-100 bg-slate-50/60 space-y-1 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-semibold text-slate-900 truncate">
+                        {act.title || act.action}
+                      </span>
+                      <span className="text-[10px] text-slate-400 shrink-0">
+                        {act.timestamp ? new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "Recently"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">{act.message}</p>
+                    {act.progress !== undefined && (
+                      <div className="pt-1 flex items-center gap-2">
+                        <Progress value={act.progress} className="h-1 flex-1" />
+                        <span className="text-[10px] font-bold text-indigo-600">{act.progress}%</span>
+                      </div>
+                    )}
                   </div>
-                  <UserStatusBadge status={member.status} />
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>

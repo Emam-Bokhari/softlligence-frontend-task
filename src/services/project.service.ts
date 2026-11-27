@@ -1,5 +1,5 @@
 import api from "@/lib/api-client";
-import { ApiResponse, IProject, PROJECT_STATUS } from "@/types";
+import { ApiResponse, IProject, IProjectActivity, PROJECT_STATUS } from "@/types";
 
 export interface GetProjectsParams {
   page?: number;
@@ -65,6 +65,14 @@ export const projectService = {
   // 4.6 Delete Project (Tenant Only)
   deleteProject: async (id: string) => {
     const res = await api.delete<ApiResponse<any>>(`/projects/${id}`);
+    return res.data;
+  },
+
+  // 4.7 Get Project Activities / History Timeline
+  getProjectActivities: async (projectId: string) => {
+    const res = await api.get<ApiResponse<IProjectActivity[]>>(
+      `/projects/${projectId}/activities`
+    );
     return res.data;
   },
 };

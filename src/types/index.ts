@@ -81,10 +81,84 @@ export interface IProject {
   updatedAt?: string;
 }
 
+export interface IProjectActivity {
+  _id: string;
+  projectId: string;
+  user?: {
+    _id: string;
+    name: string;
+    email: string;
+    role?: string;
+  };
+  action: string;
+  previousProgress?: number;
+  newProgress?: number;
+  previousStatus?: string;
+  newStatus?: string;
+  createdAt: string;
+}
+
 export interface IUsageQuota {
   used: number;
   max: number;
   remaining: number;
+}
+
+export interface IAdminStats {
+  totalTenants: number;
+  totalUsers: number;
+  totalProjects: number;
+  activePlansCount: number;
+  recentSignups: {
+    _id: string;
+    name: string;
+    email: string;
+    role: USER_ROLES | string;
+    status: STATUS | string;
+    createdAt: string;
+  }[];
+  projectsByStatus: {
+    planning: number;
+    in_progress: number;
+    completed: number;
+    on_hold: number;
+  };
+}
+
+export interface ITenantActivityItem {
+  _id: string;
+  type: string;
+  action: string;
+  title: string;
+  message: string;
+  status?: string;
+  progress?: number;
+  timestamp: string;
+}
+
+export interface ITenantStats {
+  projectCounts: {
+    planning: number;
+    inProgress: number;
+    completed: number;
+    onHold: number;
+  };
+  teamCount: {
+    total: number;
+    active: number;
+    inactive: number;
+  };
+  recentActivities: ITenantActivityItem[];
+}
+
+export interface IUserStats {
+  assignedProjectsTotal: number;
+  completedProjects: number;
+  inProgressProjects: number;
+  organizationInfo: {
+    name: string;
+    planName: string;
+  };
 }
 
 export interface IPlanUsageMetrics {

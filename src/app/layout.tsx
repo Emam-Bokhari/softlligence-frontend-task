@@ -10,9 +10,14 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Multi-Tenant Project & Subscription Management",
+  title: "SassFlow - Multi-Tenant Project & Subscription Management",
   description:
-    "Enterprise Multi-Tenant SaaS platform for Project Management, Subscriptions, and Team Collaboration.",
+    "SassFlow is an enterprise multi-tenant SaaS platform for project management, subscriptions, and team collaboration.",
+  icons: {
+    icon: "/favicon.svg",
+    shortcut: "/favicon.svg",
+    apple: "/favicon.svg",
+  },
 };
 
 export default function RootLayout({

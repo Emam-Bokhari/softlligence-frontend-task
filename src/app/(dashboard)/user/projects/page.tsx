@@ -18,8 +18,9 @@ import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
 import { projectService } from "@/services/project.service";
 import { subscriptionService } from "@/services/subscription.service";
-import { IProject, IPlanUsageMetrics, PROJECT_STATUS } from "@/types";
-import { Search, Sliders, Loader2 } from "lucide-react";
+import { IProject, IPlanUsageMetrics, IProjectActivity, PROJECT_STATUS } from "@/types";
+import { Search, Sliders, Loader2, History, Clock, Eye } from "lucide-react";
+import { ProjectDetailsDialog } from "@/components/shared/project-details-dialog";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api-client";
 
@@ -36,6 +37,16 @@ export default function UserProjectsPage() {
   const [selectedProject, setSelectedProject] = useState<IProject | null>(null);
   const [progressVal, setProgressVal] = useState(0);
   const [submittingProgress, setSubmittingProgress] = useState(false);
+
+  // Project Activity History State (GET /projects/:id/activities)
+  const [activityModalOpen, setActivityModalOpen] = useState(false);
+  const [activityProject, setActivityProject] = useState<IProject | null>(null);
+  const [activities, setActivities] = useState<IProjectActivity[]>([]);
+  const [loadingActivities, setLoadingActivities] = useState(false);
+
+  // Project Details Dialog State (GET /projects/:id)
+  const [detailsProjectId, setDetailsProjectId] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const fetchProjects = useCallback(async () => {
     setLoading(true);
@@ -75,6 +86,20 @@ export default function UserProjectsPage() {
     setSelectedProject(proj);
     setProgressVal(proj.progress);
     setProgressModalOpen(true);
+  };
+
+  const handleOpenActivities = async (proj: IProject) => {
+    setActivityProject(proj);
+    setActivityModalOpen(true);
+    setLoadingActivities(true);
+    try {
+      const res = await projectService.getProjectActivities(proj._id);
+      setActivities(res.data || []);
+    } catch {
+      setActivities([]);
+    } finally {
+      setLoadingActivities(false);
+    }
   };
 
   const handleSaveProgress = async () => {
@@ -171,14 +196,36 @@ export default function UserProjectsPage() {
                 <span className="text-xs text-slate-500">
                   {proj.createdAt ? `Created ${new Date(proj.createdAt).toLocaleDateString()}` : "Active"}
                 </span>
-                <Button
-                  size="sm"
-                  onClick={() => handleOpenProgress(proj)}
-                  className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
-                >
-                  <Sliders className="w-3.5 h-3.5 mr-1.5" />
-                  Update Progress
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setDetailsProjectId(proj._id);
+                      setDetailsOpen(true);
+                    }}
+                    className="h-7 text-xs text-slate-700 hover:text-indigo-600 hover:bg-indigo-50/50"
+                  >
+                    <Eye className="w-3.5 h-3.5 mr-1" /> Details
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleOpenActivities(proj)}
+                    className="h-7 text-xs text-slate-600 hover:text-slate-900"
+                    title="View Activity History"
+                  >
+                    <History className="w-3.5 h-3.5 mr-1" /> History
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleOpenProgress(proj)}
+                    className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                  >
+                    <Sliders className="w-3.5 h-3.5 mr-1.5" />
+                    Update Progress
+                  </Button>
+                </div>
               </div>
             </Card>
           ))}
@@ -244,6 +291,71 @@ export default function UserProjectsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Project Activities History Modal (GET /projects/:id/activities) */}
+      <Dialog open={activityModalOpen} onOpenChange={setActivityModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="w-4 h-4 text-indigo-600" />
+              <span>Project Activities & Timeline</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Audit log of changes and milestone updates for{" "}
+              <span className="font-semibold text-slate-800">{activityProject?.title}</span>.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="max-h-80 overflow-y-auto py-2 space-y-3">
+            {loadingActivities ? (
+              <div className="p-6 text-center text-slate-400 flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                <span>Loading activities...</span>
+              </div>
+            ) : activities.length === 0 ? (
+              <div className="p-6 text-center text-slate-400 text-xs space-y-1">
+                <Clock className="w-6 h-6 mx-auto text-slate-300 mb-1" />
+                <p className="font-medium text-slate-600">No activity recorded yet</p>
+                <p className="text-[11px] text-slate-400">
+                  When progress or status updates are made, they will stream here.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {activities.map((act) => (
+                  <div key={act._id} className="py-2.5 flex items-start gap-3 text-xs">
+                    <div className="w-2 h-2 rounded-full bg-indigo-600 mt-1.5 shrink-0" />
+                    <div className="flex-1 space-y-0.5">
+                      <p className="text-slate-800 font-medium">{act.action}</p>
+                      <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                        <span>{act.user?.name || "Team Member"}</span>
+                        <span>•</span>
+                        <span>{new Date(act.createdAt).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setActivityModalOpen(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* Project Details Dialog (GET /projects/:id) */}
+      <ProjectDetailsDialog
+        isOpen={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        projectId={detailsProjectId}
+      />
     </div>
   );
 }

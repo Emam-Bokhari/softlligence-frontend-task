@@ -3,13 +3,15 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
 import { projectService } from "@/services/project.service";
 import { IProject, PROJECT_STATUS } from "@/types";
-import { Search, Users, Loader2 } from "lucide-react";
+import { Search, Users, Loader2, Eye } from "lucide-react";
+import { ProjectDetailsDialog } from "@/components/shared/project-details-dialog";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api-client";
 
@@ -18,6 +20,10 @@ export default function AdminProjectsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  // Project Details Dialog state (GET /projects/:id)
+  const [detailsProjectId, setDetailsProjectId] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const fetchProjects = useCallback(async () => {
     setLoading(true);
@@ -113,12 +119,25 @@ export default function AdminProjectsPage() {
                       </div>
                     </div>
 
-                    <div className="w-full md:w-56 space-y-1.5 shrink-0">
+                    <div className="w-full md:w-56 space-y-2 shrink-0">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-500 font-medium">Progress</span>
                         <span className="font-bold text-slate-800">{proj.progress}%</span>
                       </div>
                       <Progress value={proj.progress} className="h-2" />
+                      <div className="pt-1 flex justify-end">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setDetailsProjectId(proj._id);
+                            setDetailsOpen(true);
+                          }}
+                          className="h-7 text-xs text-slate-700 hover:text-indigo-600 hover:border-indigo-200"
+                        >
+                          <Eye className="w-3.5 h-3.5 mr-1" /> View Details
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </CardContent>
@@ -127,6 +146,12 @@ export default function AdminProjectsPage() {
           })}
         </div>
       )}
+      {/* Project Details Modal (GET /projects/:id) */}
+      <ProjectDetailsDialog
+        isOpen={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        projectId={detailsProjectId}
+      />
     </div>
   );
 }

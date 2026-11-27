@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { Layers } from "lucide-react";
+import { SassFlowLogo } from "@/components/shared/logo";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -10,18 +10,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       {/* Brand Header */}
       <div className="relative mb-8 text-center">
-        <Link href="/login" className="inline-flex items-center gap-2.5 group">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-200 group-hover:scale-105 transition-transform">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div className="text-left">
-            <span className="font-bold text-xl tracking-tight text-slate-900 block leading-tight">
-              TaskPlatform
-            </span>
-            <span className="text-xs text-slate-500 font-medium">
-              Multi-Tenant Project System
-            </span>
-          </div>
+        <Link href="/login" className="inline-flex items-center group">
+          <SassFlowLogo size="xl" />
         </Link>
       </div>
 
@@ -32,7 +22,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       {/* Footer */}
       <div className="relative mt-8 text-center text-xs text-slate-400">
-        &copy; {new Date().getFullYear()} TaskPlatform. Simple, reliable & secure project management.
+        &copy; {new Date().getFullYear()} SassFlow. All rights reserved.
       </div>
     </div>
   );

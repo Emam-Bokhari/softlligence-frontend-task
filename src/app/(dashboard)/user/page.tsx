@@ -9,7 +9,8 @@ import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { projectService } from "@/services/project.service";
-import { IProject, PROJECT_STATUS } from "@/types";
+import { analyticsService } from "@/services/analytics.service";
+import { IProject, IUserStats } from "@/types";
 import {
   CheckSquare,
   Clock,
@@ -18,6 +19,7 @@ import {
   ArrowRight,
   Building2,
   Loader2,
+  Layers,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api-client";
@@ -25,13 +27,19 @@ import { useAuth } from "@/lib/auth-context";
 
 export default function UserOverviewPage() {
   const { user } = useAuth();
+  const [stats, setStats] = useState<IUserStats | null>(null);
   const [projects, setProjects] = useState<IProject[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchUserData = useCallback(async () => {
     setLoading(true);
     try {
-      const projRes = await projectService.getProjects();
+      const [statsRes, projRes] = await Promise.all([
+        analyticsService.getUserStats(),
+        projectService.getProjects().catch(() => ({ data: [] })),
+      ]);
+
+      setStats(statsRes.data || null);
       setProjects(projRes.data || []);
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -44,20 +52,16 @@ export default function UserOverviewPage() {
     fetchUserData();
   }, [fetchUserData]);
 
-  const inProgressCount = projects.filter(
-    (p) => p.status === PROJECT_STATUS.IN_PROGRESS
-  ).length;
-  const completedCount = projects.filter(
-    (p) => p.status === PROJECT_STATUS.COMPLETED
-  ).length;
-  const planningCount = projects.filter(
-    (p) => p.status === PROJECT_STATUS.PLANNING
-  ).length;
+  const assignedTotal = stats?.assignedProjectsTotal ?? projects.length;
+  const inProgressTotal = stats?.inProgressProjects ?? 0;
+  const completedTotal = stats?.completedProjects ?? 0;
+  const planningOrOther = Math.max(0, assignedTotal - inProgressTotal - completedTotal);
 
-  const tenantName =
-    typeof user?.tenantId === "object"
-      ? (user.tenantId as any)?.name
-      : "Organization Workspace";
+  const orgName =
+    stats?.organizationInfo?.name ||
+    (typeof user?.tenantId === "object" ? (user.tenantId as any)?.name : "Organization Workspace");
+
+  const planName = stats?.organizationInfo?.planName || "Active Plan";
 
   return (
     <div className="space-y-6">
@@ -73,57 +77,62 @@ export default function UserOverviewPage() {
         </Button>
       </PageHeader>
 
-      {/* Organization Context Banner */}
+      {/* Organization Context Banner (From GET /analytics/user-stats) */}
       <Card className="border-slate-200 bg-white">
-        <CardContent className="p-4 flex items-center justify-between">
+        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
-                Organization
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+                Your Organization
               </span>
               <span className="font-bold text-sm text-slate-900">
-                {tenantName}
+                {orgName}
               </span>
             </div>
           </div>
-          <span className="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200">
-            Active Member
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full border border-indigo-100 flex items-center gap-1">
+              <Layers className="w-3.5 h-3.5" /> {planName}
+            </span>
+            <span className="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200">
+              Active Member
+            </span>
+          </div>
         </CardContent>
       </Card>
 
-      {/* Stats Cards */}
+      {/* Stats Cards (From GET /analytics/user-stats) */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <StatCard
           title="Assigned Projects"
-          value={loading ? "..." : projects.length}
-          description="Your current workload"
+          value={loading ? "..." : assignedTotal}
+          description="Your active workload"
           icon={CheckSquare}
           iconColor="text-indigo-600"
           bgColor="bg-indigo-50"
         />
         <StatCard
           title="In Progress"
-          value={loading ? "..." : inProgressCount}
-          description="Active deliveries"
+          value={loading ? "..." : inProgressTotal}
+          description="Ongoing deliveries"
           icon={Clock}
           iconColor="text-amber-600"
           bgColor="bg-amber-50"
         />
         <StatCard
           title="Completed"
-          value={loading ? "..." : completedCount}
-          description="Finished milestones"
+          value={loading ? "..." : completedTotal}
+          description="Delivered milestones"
           icon={CheckCircle2}
           iconColor="text-emerald-600"
           bgColor="bg-emerald-50"
         />
         <StatCard
-          title="Planning"
-          value={loading ? "..." : planningCount}
+          title="Planning / Pending"
+          value={loading ? "..." : planningOrOther}
           description="Upcoming sprints"
           icon={AlertCircle}
           iconColor="text-sky-600"
@@ -139,7 +148,7 @@ export default function UserOverviewPage() {
               Assigned Projects
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Initiatives delegated to you by your tenant administrator
+              Initiatives delegated to you by your organization
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" asChild className="text-xs">

@@ -16,7 +16,6 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { DashboardSidebar } from "./dashboard-sidebar";
 import { USER_ROLES } from "@/types";
 import {
-  Bell,
   Menu,
   Search,
   User,
@@ -82,7 +81,7 @@ export function DashboardHeader() {
         </div>
       </div>
 
-      {/* Right: Quick Role Switcher + Notification + User Menu */}
+      {/* Right: Quick Role Switcher + User Menu */}
       <div className="flex items-center gap-3">
         {/* Quick Role Switcher */}
         <div className="flex items-center bg-slate-100 p-1 rounded-lg text-xs font-medium border border-slate-200">
@@ -120,16 +119,6 @@ export function DashboardHeader() {
             Member
           </button>
         </div>
-
-        {/* Notifications */}
-        <button
-          onClick={() => toast.info("No unread notifications.")}
-          className="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors"
-          title="Notifications"
-        >
-          <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-600 ring-2 ring-white" />
-        </button>
 
         {/* User Profile Dropdown */}
         <DropdownMenu>

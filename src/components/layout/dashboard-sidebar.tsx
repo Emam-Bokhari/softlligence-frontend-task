@@ -8,12 +8,12 @@ import {
   CheckSquare,
   CreditCard,
   FolderGit2,
-  Layers,
   LogOut,
   Settings,
   Users,
 } from "lucide-react";
 import { RoleBadge } from "@/components/shared/status-badge";
+import { SassFlowLogo } from "@/components/shared/logo";
 import { USER_ROLES } from "@/types";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
@@ -71,17 +71,9 @@ export function DashboardSidebar({ className, onNavigate }: SidebarProps) {
     >
       {/* Brand Header */}
       <div>
-        <div className="h-16 flex items-center px-6 border-b border-slate-100">
-          <Link href="/login" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-xs">
-              <Layers className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="font-bold text-base tracking-tight text-slate-900 block leading-none">
-                TaskPlatform
-              </span>
-              <span className="text-[10px] text-slate-400 font-medium">Workspace SaaS</span>
-            </div>
+        <div className="h-16 flex items-center px-4 border-b border-slate-100">
+          <Link href="/login" className="group">
+            <SassFlowLogo size="md" />
           </Link>
         </div>
 

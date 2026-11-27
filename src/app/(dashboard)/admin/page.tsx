@@ -7,10 +7,9 @@ import { StatCard } from "@/components/shared/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RoleBadge, UserStatusBadge } from "@/components/shared/status-badge";
-import { userService } from "@/services/user.service";
-import { projectService } from "@/services/project.service";
+import { analyticsService } from "@/services/analytics.service";
 import { subscriptionService } from "@/services/subscription.service";
-import { IUser, IProject, ISubscriptionPlan, USER_ROLES } from "@/types";
+import { IAdminStats, ISubscriptionPlan } from "@/types";
 import {
   Building2,
   Users,
@@ -19,27 +18,29 @@ import {
   PlusCircle,
   ArrowRight,
   Loader2,
+  PieChart,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  PauseCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api-client";
 
 export default function AdminOverviewPage() {
-  const [users, setUsers] = useState<IUser[]>([]);
-  const [projects, setProjects] = useState<IProject[]>([]);
+  const [stats, setStats] = useState<IAdminStats | null>(null);
   const [plans, setPlans] = useState<ISubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [usersRes, projectsRes, plansRes] = await Promise.all([
-        userService.getUsers().catch(() => ({ data: [] })),
-        projectService.getProjects().catch(() => ({ data: [] })),
+      const [statsRes, plansRes] = await Promise.all([
+        analyticsService.getAdminStats(),
         subscriptionService.getAllPlans().catch(() => ({ data: [] })),
       ]);
 
-      setUsers(usersRes.data || []);
-      setProjects(projectsRes.data || []);
+      setStats(statsRes.data || null);
       setPlans(plansRes.data || []);
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -52,8 +53,13 @@ export default function AdminOverviewPage() {
     fetchData();
   }, [fetchData]);
 
-  const tenants = users.filter((u) => u.role === USER_ROLES.TENANT);
-  const regularUsers = users.filter((u) => u.role === USER_ROLES.USER);
+  const recentSignups = stats?.recentSignups || [];
+  const projectStats = stats?.projectsByStatus || {
+    planning: 0,
+    in_progress: 0,
+    completed: 0,
+    on_hold: 0,
+  };
 
   return (
     <div className="space-y-6">
@@ -69,11 +75,11 @@ export default function AdminOverviewPage() {
         </Button>
       </PageHeader>
 
-      {/* Metrics Row */}
+      {/* Primary Metrics Row (from GET /analytics/admin-stats) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Active Tenants"
-          value={loading ? "..." : tenants.length}
+          value={loading ? "..." : stats?.totalTenants ?? 0}
           description="Organizations onboarded"
           icon={Building2}
           iconColor="text-blue-600"
@@ -81,15 +87,15 @@ export default function AdminOverviewPage() {
         />
         <StatCard
           title="Total Users"
-          value={loading ? "..." : users.length}
-          description={`${regularUsers.length} team members`}
+          value={loading ? "..." : stats?.totalUsers ?? 0}
+          description="Total registered accounts"
           icon={Users}
           iconColor="text-purple-600"
           bgColor="bg-purple-50"
         />
         <StatCard
           title="Platform Projects"
-          value={loading ? "..." : projects.length}
+          value={loading ? "..." : stats?.totalProjects ?? 0}
           description="Across all organizations"
           icon={FolderGit2}
           iconColor="text-emerald-600"
@@ -97,7 +103,7 @@ export default function AdminOverviewPage() {
         />
         <StatCard
           title="Subscription Plans"
-          value={loading ? "..." : plans.filter((p) => p.isActive).length}
+          value={loading ? "..." : stats?.activePlansCount ?? plans.filter((p) => p.isActive).length}
           description="Configured active tiers"
           icon={CreditCard}
           iconColor="text-amber-600"
@@ -105,14 +111,85 @@ export default function AdminOverviewPage() {
         />
       </div>
 
-      {/* Two Column Layout: Recent Tenants & Plans summary */}
+      {/* Project Status Breakdown Row */}
+      <Card className="border-slate-200">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <PieChart className="w-4 h-4 text-indigo-600" />
+              Platform Project Status Distribution
+            </CardTitle>
+            <CardDescription className="text-xs text-slate-500">
+              Breakdown of ongoing work across all tenants
+            </CardDescription>
+          </div>
+          <Button variant="ghost" size="sm" asChild className="text-xs text-slate-500 hover:text-slate-800">
+            <Link href="/admin/projects">
+              View All Projects <ArrowRight className="w-3 h-3 ml-1" />
+            </Link>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3 rounded-lg border border-slate-100 bg-sky-50/50 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-500 block font-medium">Planning</span>
+                <span className="text-lg font-bold text-slate-900">
+                  {loading ? "..." : projectStats.planning}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg border border-slate-100 bg-indigo-50/50 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-500 block font-medium">In Progress</span>
+                <span className="text-lg font-bold text-slate-900">
+                  {loading ? "..." : projectStats.in_progress}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg border border-slate-100 bg-emerald-50/50 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-500 block font-medium">Completed</span>
+                <span className="text-lg font-bold text-slate-900">
+                  {loading ? "..." : projectStats.completed}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-lg border border-slate-100 bg-amber-50/50 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <PauseCircle className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-500 block font-medium">On Hold</span>
+                <span className="text-lg font-bold text-slate-900">
+                  {loading ? "..." : projectStats.on_hold}
+                </span>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Two Column Layout: Recent Signups & Plans summary */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent Registered Tenants & Users */}
+        {/* Recent Registered Accounts (recentSignups from API) */}
         <Card className="lg:col-span-2 border-slate-200">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-base font-semibold text-slate-900">
-                Recent Organizations & Users
+                Recent Signups
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
                 Latest registered accounts in the system
@@ -128,11 +205,11 @@ export default function AdminOverviewPage() {
             {loading ? (
               <div className="p-8 text-center text-slate-400 flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
-                <span>Loading users...</span>
+                <span>Loading recent signups...</span>
               </div>
-            ) : users.length === 0 ? (
+            ) : recentSignups.length === 0 ? (
               <div className="p-8 text-center text-slate-400 text-xs">
-                No users found.
+                No recent signups found.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -146,17 +223,17 @@ export default function AdminOverviewPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {users.slice(0, 5).map((user) => (
+                    {recentSignups.slice(0, 5).map((user) => (
                       <tr key={user._id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-5 py-3.5">
                           <div className="font-semibold text-slate-900">{user.name}</div>
                           <div className="text-[11px] text-slate-500">{user.email}</div>
                         </td>
                         <td className="px-4 py-3.5">
-                          <RoleBadge role={user.role} />
+                          <RoleBadge role={user.role as any} />
                         </td>
                         <td className="px-4 py-3.5">
-                          <UserStatusBadge status={user.status} />
+                          <UserStatusBadge status={user.status as any} />
                         </td>
                         <td className="px-4 py-3.5 text-slate-500">
                           {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "Recent"}

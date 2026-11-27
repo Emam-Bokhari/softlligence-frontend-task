@@ -19,7 +19,8 @@ import { Label } from "@/components/ui/label";
 import { userService } from "@/services/user.service";
 import { subscriptionService } from "@/services/subscription.service";
 import { IUser, ISubscriptionPlan, STATUS, SUBSCRIPTION_STATUS, USER_ROLES } from "@/types";
-import { Search, Loader2 } from "lucide-react";
+import { Search, Loader2, Eye } from "lucide-react";
+import { UserDetailsDialog } from "@/components/shared/user-details-dialog";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api-client";
 
@@ -36,6 +37,10 @@ export default function AdminUsersPage() {
   const [selectedTenant, setSelectedTenant] = useState<IUser | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [submittingAssign, setSubmittingAssign] = useState(false);
+
+  // User Details Dialog state (GET /users/:id)
+  const [detailsUserId, setDetailsUserId] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const fetchUsersAndPlans = useCallback(async () => {
     setLoading(true);
@@ -226,6 +231,18 @@ export default function AdminUsersPage() {
                       <td className="px-4 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setDetailsUserId(user._id);
+                              setDetailsOpen(true);
+                            }}
+                            className="h-7 px-2 text-xs text-slate-600 hover:text-indigo-600 hover:bg-indigo-50"
+                            title="View Full Profile Details"
+                          >
+                            <Eye className="w-3.5 h-3.5 mr-1" /> View
+                          </Button>
+                          <Button
                             variant="outline"
                             size="sm"
                             onClick={() => toggleUserStatus(user._id, user.status)}
@@ -292,6 +309,12 @@ export default function AdminUsersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* User Details Modal (GET /users/:id) */}
+      <UserDetailsDialog
+        isOpen={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        userId={detailsUserId}
+      />
     </div>
   );
 }
