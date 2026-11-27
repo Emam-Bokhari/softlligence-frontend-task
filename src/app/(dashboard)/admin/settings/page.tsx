@@ -156,7 +156,7 @@ export default function AdminSettingsPage() {
               type="submit"
               size="sm"
               disabled={changingPass}
-              className="bg-slate-900 hover:bg-slate-800 text-white text-xs"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium"
             >
               <Lock className="w-3.5 h-3.5 mr-1" />
               {changingPass ? "Updating..." : "Update Password"}
