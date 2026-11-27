@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,57 +16,98 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { MOCK_USERS, MOCK_PLANS } from "@/lib/mock-data";
-import { IUser, STATUS, USER_ROLES } from "@/types";
-import { Search } from "lucide-react";
+import { userService } from "@/services/user.service";
+import { subscriptionService } from "@/services/subscription.service";
+import { IUser, ISubscriptionPlan, STATUS, SUBSCRIPTION_STATUS, USER_ROLES } from "@/types";
+import { Search, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/api-client";
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<IUser[]>(MOCK_USERS);
+  const [users, setUsers] = useState<IUser[]>([]);
+  const [plans, setPlans] = useState<ISubscriptionPlan[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  // Assign Subscription modal
+  // Assign Subscription modal (PATCH /users/:id/subscription)
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [selectedTenant, setSelectedTenant] = useState<IUser | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState("");
+  const [submittingAssign, setSubmittingAssign] = useState(false);
 
-  const filteredUsers = users.filter((u) => {
-    const matchesSearch =
-      u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesRole = roleFilter === "all" || u.role === roleFilter;
-    const matchesStatus = statusFilter === "all" || u.status === statusFilter;
-    return matchesSearch && matchesRole && matchesStatus;
-  });
+  const fetchUsersAndPlans = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: any = {};
+      if (searchTerm) params.searchTerm = searchTerm;
+      if (roleFilter !== "all") params.role = roleFilter;
+      if (statusFilter !== "all") params.status = statusFilter;
 
-  const toggleUserStatus = (id: string, currentStatus: STATUS) => {
+      const [usersRes, plansRes] = await Promise.all([
+        userService.getUsers(params),
+        subscriptionService.getAllPlans(),
+      ]);
+
+      setUsers(usersRes.data || []);
+      setPlans(plansRes.data || []);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, [searchTerm, roleFilter, statusFilter]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchUsersAndPlans();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [fetchUsersAndPlans]);
+
+  const toggleUserStatus = async (id: string, currentStatus: STATUS) => {
     const newStatus = currentStatus === STATUS.ACTIVE ? STATUS.INACTIVE : STATUS.ACTIVE;
-    setUsers((prev) =>
-      prev.map((u) => (u._id === id ? { ...u, status: newStatus } : u))
-    );
-    toast.success(`User status changed to ${newStatus}`);
+    try {
+      await userService.updateStatus(id, newStatus);
+      toast.success(`User status changed to ${newStatus}`);
+      setUsers((prev) =>
+        prev.map((u) => (u._id === id ? { ...u, status: newStatus } : u))
+      );
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
   };
 
   const handleOpenAssignModal = (tenant: IUser) => {
     setSelectedTenant(tenant);
-    setSelectedPlanId(MOCK_PLANS[1]._id);
+    if (plans.length > 0) {
+      setSelectedPlanId(plans[0]._id);
+    }
     setAssignModalOpen(true);
   };
 
-  const handleSaveSubscription = () => {
+  const handleSaveSubscription = async () => {
     if (!selectedTenant || !selectedPlanId) return;
-    const plan = MOCK_PLANS.find((p) => p._id === selectedPlanId);
-    setUsers((prev) =>
-      prev.map((u) =>
-        u._id === selectedTenant._id
-          ? { ...u, subscriptionPlanId: plan }
-          : u
-      )
-    );
-    toast.success(`Assigned ${plan?.name} plan to ${selectedTenant.name}!`);
-    setAssignModalOpen(false);
+
+    setSubmittingAssign(true);
+    try {
+      await userService.assignSubscription(selectedTenant._id, {
+        subscriptionPlanId: selectedPlanId,
+        subscriptionStatus: SUBSCRIPTION_STATUS.ACTIVE,
+      });
+
+      const assignedPlan = plans.find((p) => p._id === selectedPlanId);
+      toast.success(
+        `Assigned ${assignedPlan?.name || "selected"} plan to ${selectedTenant.name}!`
+      );
+      setAssignModalOpen(false);
+      fetchUsersAndPlans();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmittingAssign(false);
+    }
   };
 
   return (
@@ -133,14 +174,23 @@ export default function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredUsers.length === 0 ? (
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-8 text-slate-400">
+                      <div className="flex items-center justify-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                        <span>Loading accounts...</span>
+                      </div>
+                    </td>
+                  </tr>
+                ) : users.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="text-center py-8 text-slate-500">
                       No matching users found.
                     </td>
                   </tr>
                 ) : (
-                  filteredUsers.map((user) => (
+                  users.map((user) => (
                     <tr key={user._id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="px-5 py-3.5">
                         <div className="font-semibold text-slate-900">{user.name}</div>
@@ -217,9 +267,9 @@ export default function AdminUsersPage() {
                   <SelectValue placeholder="Choose a plan" />
                 </SelectTrigger>
                 <SelectContent>
-                  {MOCK_PLANS.map((plan) => (
+                  {plans.map((plan) => (
                     <SelectItem key={plan._id} value={plan._id}>
-                      {plan.name} (${plan.price}/{plan.duration}) — Max {plan.features.maxUsers} Users
+                      {plan.name} (${plan.price}/{plan.duration}) — Max {plan.features?.maxUsers || 0} Users
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -233,10 +283,11 @@ export default function AdminUsersPage() {
             </Button>
             <Button
               size="sm"
+              disabled={submittingAssign}
               onClick={handleSaveSubscription}
               className="bg-indigo-600 hover:bg-indigo-700 text-white"
             >
-              Confirm Assignment
+              {submittingAssign ? "Saving..." : "Confirm Assignment"}
             </Button>
           </DialogFooter>
         </DialogContent>

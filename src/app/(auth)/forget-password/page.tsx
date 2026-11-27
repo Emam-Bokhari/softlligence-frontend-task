@@ -8,14 +8,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, HelpCircle, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, HelpCircle, Mail, Loader2 } from "lucide-react";
+import { authService } from "@/services/auth.service";
+import { getErrorMessage } from "@/lib/api-client";
 
 export default function ForgetPasswordPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) {
       toast.error("Please enter your registered email address");
@@ -23,11 +25,15 @@ export default function ForgetPasswordPage() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await authService.forgetPassword(email);
       toast.success("A password reset OTP has been sent to your email!");
       router.push(`/verify-email?email=${encodeURIComponent(email)}&type=reset`);
-    }, 700);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -71,8 +77,15 @@ export default function ForgetPasswordPage() {
             className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
             disabled={loading}
           >
-            {loading ? "Sending Code..." : "Send Reset Code"}
-            <ArrowRight className="w-4 h-4 ml-1.5" />
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Sending Code...
+              </>
+            ) : (
+              <>
+                Send Reset Code <ArrowRight className="w-4 h-4 ml-1.5" />
+              </>
+            )}
           </Button>
 
           <Link

@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   BarChart3,
   CheckSquare,
@@ -16,7 +16,7 @@ import {
 import { RoleBadge } from "@/components/shared/status-badge";
 import { USER_ROLES } from "@/types";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { useAuth } from "@/lib/auth-context";
 
 interface SidebarProps {
   className?: string;
@@ -25,9 +25,9 @@ interface SidebarProps {
 
 export function DashboardSidebar({ className, onNavigate }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
+  const { user, logout } = useAuth();
 
-  // Determine current active role from pathname
+  // Determine current active role from pathname or user
   const role: USER_ROLES = pathname.startsWith("/admin")
     ? USER_ROLES.SUPER_ADMIN
     : pathname.startsWith("/tenant")
@@ -59,13 +59,8 @@ export function DashboardSidebar({ className, onNavigate }: SidebarProps) {
   const currentNav =
     role === USER_ROLES.SUPER_ADMIN ? adminNav : role === USER_ROLES.TENANT ? tenantNav : userNav;
 
-  const roleName =
-    role === USER_ROLES.SUPER_ADMIN ? "Super Admin" : role === USER_ROLES.TENANT ? "Tenant Owner" : "Team Member";
-
-  const handleSignOut = () => {
-    toast.success("Signed out successfully");
-    router.push("/login");
-  };
+  const displayName = user?.name || (role === USER_ROLES.SUPER_ADMIN ? "Super Admin" : role === USER_ROLES.TENANT ? "Tenant Owner" : "Team Member");
+  const displayEmail = user?.email || "online";
 
   return (
     <aside
@@ -95,7 +90,7 @@ export function DashboardSidebar({ className, onNavigate }: SidebarProps) {
           <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
             Workspace
           </span>
-          <RoleBadge role={role} />
+          <RoleBadge role={user?.role || role} />
         </div>
 
         {/* Navigation Links */}
@@ -133,17 +128,17 @@ export function DashboardSidebar({ className, onNavigate }: SidebarProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
-              {roleName.charAt(0)}
+              {displayName.charAt(0)}
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold text-slate-800 truncate leading-tight">
-                {roleName}
+                {displayName}
               </p>
-              <p className="text-[11px] text-slate-400 truncate">Online</p>
+              <p className="text-[11px] text-slate-400 truncate">{displayEmail}</p>
             </div>
           </div>
           <button
-            onClick={handleSignOut}
+            onClick={logout}
             title="Sign Out"
             className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
           >

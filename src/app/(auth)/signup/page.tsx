@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { ArrowRight, Lock, Mail, User, Building2 } from "lucide-react";
+import { ArrowRight, Lock, Mail, User, Building2, Loader2 } from "lucide-react";
+import { authService } from "@/services/auth.service";
+import { getErrorMessage } from "@/lib/api-client";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -22,7 +24,7 @@ export default function SignupPage() {
   });
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!formData.name || !formData.email || !formData.password) {
@@ -36,13 +38,25 @@ export default function SignupPage() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const res = await authService.signup({
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
+        confirmPassword: formData.confirmPassword,
+        role: "tenant",
+        gender: formData.gender,
+      });
+
       toast.success(
-        "Account created! Please enter the 6-digit OTP code sent to your email."
+        res.message || "Account created! Please verify your email with the 6-digit OTP code."
       );
       router.push(`/verify-email?email=${encodeURIComponent(formData.email)}`);
-    }, 700);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -162,8 +176,15 @@ export default function SignupPage() {
             className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
             disabled={loading}
           >
-            {loading ? "Registering..." : "Create Tenant Account"}
-            <ArrowRight className="w-4 h-4 ml-1.5" />
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Registering...
+              </>
+            ) : (
+              <>
+                Create Tenant Account <ArrowRight className="w-4 h-4 ml-1.5" />
+              </>
+            )}
           </Button>
 
           <div className="text-center text-xs text-slate-600">

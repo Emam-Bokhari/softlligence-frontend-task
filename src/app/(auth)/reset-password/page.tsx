@@ -2,23 +2,32 @@
 
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { ArrowRight, Lock, ShieldCheck } from "lucide-react";
+import { ArrowRight, Lock, ShieldCheck, Loader2 } from "lucide-react";
+import { authService } from "@/services/auth.service";
+import { getErrorMessage } from "@/lib/api-client";
 
 function ResetPasswordContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const resetToken = searchParams.get("token") || "";
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!resetToken) {
+      toast.error("Reset token is missing! Please request a new password reset OTP.");
+      return;
+    }
+
     if (!password || !confirmPassword) {
       toast.error("Please fill in both password fields");
       return;
@@ -35,11 +44,22 @@ function ResetPasswordContent() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await authService.resetPassword(
+        {
+          newPassword: password,
+          confirmPassword,
+        },
+        resetToken
+      );
+
       toast.success("Password reset successfully! Please sign in with your new password.");
       router.push("/login");
-    }, 700);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -97,7 +117,7 @@ function ResetPasswordContent() {
           <div className="p-2.5 rounded-lg bg-slate-50 text-xs text-slate-500 space-y-1 border border-slate-200">
             <p className="font-semibold text-slate-700">Security recommendations:</p>
             <p>• Minimum 6 characters</p>
-            <p>• Include a mix of letters, numbers & symbols</p>
+            <p>• Include letters, numbers & symbols</p>
           </div>
         </CardContent>
 
@@ -107,8 +127,15 @@ function ResetPasswordContent() {
             className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
             disabled={loading}
           >
-            {loading ? "Updating Password..." : "Update Password"}
-            <ArrowRight className="w-4 h-4 ml-1.5" />
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Updating Password...
+              </>
+            ) : (
+              <>
+                Update Password <ArrowRight className="w-4 h-4 ml-1.5" />
+              </>
+            )}
           </Button>
 
           <Link

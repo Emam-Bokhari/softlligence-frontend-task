@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,38 +9,81 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Lock, Save, Trash2 } from "lucide-react";
+import { userService } from "@/services/user.service";
+import { authService } from "@/services/auth.service";
+import { getErrorMessage } from "@/lib/api-client";
+import { useAuth } from "@/lib/auth-context";
 
 export default function TenantSettingsPage() {
-  const [profile, setProfile] = useState({
-    name: "Jane Doe (Acme Corp)",
-    email: "jane@acmeworks.io",
-    gender: "female",
-  });
+  const { user, refreshUser, logout } = useAuth();
+  const [name, setName] = useState(user?.name || "Tenant Owner");
+  const [email, setEmail] = useState(user?.email || "tenant@company.com");
+  const [gender, setGender] = useState(user?.gender || "female");
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   });
+  const [changingPass, setChangingPass] = useState(false);
 
-  const handleUpdateProfile = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (user) {
+      setName(user.name);
+      setEmail(user.email);
+      if (user.gender) setGender(user.gender);
+    }
+  }, [user]);
+
+  const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success("Profile attributes updated successfully!");
+    setSavingProfile(true);
+    try {
+      await userService.updateProfile({ name, gender });
+      toast.success("Profile attributes updated successfully!");
+      refreshUser();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
       toast.error("New passwords do not match!");
       return;
     }
-    toast.success("Password updated successfully!");
-    setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+
+    setChangingPass(true);
+    try {
+      await authService.changePassword({
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+        confirmPassword: passwordForm.confirmPassword,
+      });
+
+      toast.success("Password updated successfully!");
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setChangingPass(false);
+    }
   };
 
-  const handleDeleteAccount = () => {
-    if (confirm("Are you sure you want to deactivate your organization account?")) {
-      toast.info("Account deletion request initiated.");
+  const handleDeleteAccount = async () => {
+    const pwd = prompt("Please enter your password to confirm account deactivation:");
+    if (!pwd) return;
+
+    try {
+      await authService.deleteAccount(pwd);
+      toast.success("Account successfully deactivated.");
+      logout();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
     }
   };
 
@@ -62,22 +105,23 @@ export default function TenantSettingsPage() {
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Representative Name</Label>
               <Input
-                value={profile.name}
-                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 className="text-xs"
+                required
               />
             </div>
 
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Email Address (Read-only)</Label>
-              <Input value={profile.email} disabled className="text-xs bg-slate-50" />
+              <Input value={email} disabled className="text-xs bg-slate-50" />
             </div>
 
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Gender</Label>
               <Select
-                value={profile.gender}
-                onValueChange={(val) => setProfile({ ...profile, gender: val })}
+                value={gender}
+                onValueChange={(val) => setGender(val as any)}
               >
                 <SelectTrigger className="text-xs">
                   <SelectValue />
@@ -90,8 +134,14 @@ export default function TenantSettingsPage() {
               </Select>
             </div>
 
-            <Button type="submit" size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
-              <Save className="w-3.5 h-3.5 mr-1" /> Update Profile
+            <Button
+              type="submit"
+              size="sm"
+              disabled={savingProfile}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs"
+            >
+              <Save className="w-3.5 h-3.5 mr-1" />
+              {savingProfile ? "Saving..." : "Update Profile"}
             </Button>
           </form>
         </CardContent>
@@ -137,8 +187,14 @@ export default function TenantSettingsPage() {
                 />
               </div>
             </div>
-            <Button type="submit" size="sm" className="bg-slate-900 hover:bg-slate-800 text-white text-xs">
-              <Lock className="w-3.5 h-3.5 mr-1" /> Update Password
+            <Button
+              type="submit"
+              size="sm"
+              disabled={changingPass}
+              className="bg-slate-900 hover:bg-slate-800 text-white text-xs"
+            >
+              <Lock className="w-3.5 h-3.5 mr-1" />
+              {changingPass ? "Updating..." : "Update Password"}
             </Button>
           </form>
         </CardContent>

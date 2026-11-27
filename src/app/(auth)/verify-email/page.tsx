@@ -7,17 +7,22 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { KeyRound, RefreshCw, ArrowRight } from "lucide-react";
+import { KeyRound, RefreshCw, ArrowRight, Loader2 } from "lucide-react";
+import { authService } from "@/services/auth.service";
+import { getErrorMessage, setAuthTokens } from "@/lib/api-client";
+import { useAuth } from "@/lib/auth-context";
 
 function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const emailParam = searchParams.get("email") || "user@example.com";
+  const emailParam = searchParams.get("email") || "";
   const forReset = searchParams.get("type") === "reset";
+  const { setUser } = useAuth();
 
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [timer, setTimer] = useState(60);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     if (timer > 0) {
@@ -34,7 +39,6 @@ function VerifyEmailContent() {
     newOtp[index] = value;
     setOtp(newOtp);
 
-    // Auto-focus next input
     if (value && index < 5) {
       const nextInput = document.getElementById(`otp-input-${index + 1}`);
       nextInput?.focus();
@@ -48,12 +52,24 @@ function VerifyEmailContent() {
     }
   };
 
-  const handleResend = () => {
-    setTimer(60);
-    toast.success("A new 6-digit OTP code has been sent to your email!");
+  const handleResend = async () => {
+    if (!emailParam) {
+      toast.error("Email address missing");
+      return;
+    }
+    setResending(true);
+    try {
+      await authService.resendOtp(emailParam);
+      setTimer(60);
+      toast.success("A new 6-digit OTP code has been sent to your email!");
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setResending(false);
+    }
   };
 
-  const handleVerify = (e: React.FormEvent) => {
+  const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = otp.join("");
     if (code.length < 6) {
@@ -62,16 +78,37 @@ function VerifyEmailContent() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const res = await authService.verifyEmail({
+        email: emailParam,
+        oneTimeCode: Number(code),
+      });
+
       if (forReset) {
+        // Backend returns crypto reset token string in res.data
+        const resetTokenString = res.data;
         toast.success("OTP verified! Redirecting to reset password.");
-        router.push(`/reset-password?token=mock_reset_token_hex_9912`);
+        router.push(
+          `/reset-password?token=${encodeURIComponent(resetTokenString)}`
+        );
       } else {
+        // Signup verification returns token, refreshToken, user
+        const { token, refreshToken, user } = res.data || {};
+        if (token) {
+          setAuthTokens(token, refreshToken);
+        }
+        if (user) {
+          setUser(user);
+          localStorage.setItem("currentUser", JSON.stringify(user));
+        }
         toast.success("Email verified successfully! Welcome to your Tenant dashboard.");
         router.push("/tenant");
       }
-    }, 700);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -85,13 +122,14 @@ function VerifyEmailContent() {
         </CardTitle>
         <CardDescription className="text-sm text-slate-500">
           We sent a 6-digit verification code to:
-          <span className="block font-semibold text-slate-800 mt-0.5">{emailParam}</span>
+          <span className="block font-semibold text-slate-800 mt-0.5">
+            {emailParam || "your email"}
+          </span>
         </CardDescription>
       </CardHeader>
 
       <form onSubmit={handleVerify}>
         <CardContent className="space-y-5">
-          {/* 6 Digit Input Boxes */}
           <div className="flex justify-center gap-2 sm:gap-2.5">
             {otp.map((digit, idx) => (
               <Input
@@ -117,9 +155,11 @@ function VerifyEmailContent() {
               <button
                 type="button"
                 onClick={handleResend}
+                disabled={resending}
                 className="text-xs font-semibold text-indigo-600 hover:text-indigo-500 inline-flex items-center gap-1"
               >
-                <RefreshCw className="w-3 h-3" /> Resend verification code
+                <RefreshCw className={`w-3 h-3 ${resending ? "animate-spin" : ""}`} />{" "}
+                {resending ? "Resending..." : "Resend verification code"}
               </button>
             )}
           </div>
@@ -131,8 +171,15 @@ function VerifyEmailContent() {
             className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
             disabled={loading}
           >
-            {loading ? "Verifying..." : "Verify & Continue"}
-            <ArrowRight className="w-4 h-4 ml-1.5" />
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Verifying...
+              </>
+            ) : (
+              <>
+                Verify & Continue <ArrowRight className="w-4 h-4 ml-1.5" />
+              </>
+            )}
           </Button>
 
           <Link

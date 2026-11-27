@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,17 +16,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { UserStatusBadge, RoleBadge } from "@/components/shared/status-badge";
-import { MOCK_USERS, MOCK_TENANT_METRICS } from "@/lib/mock-data";
-import { IUser, STATUS, USER_ROLES, GENDER } from "@/types";
-import { Search, UserPlus, Trash2, Edit } from "lucide-react";
+import { userService } from "@/services/user.service";
+import { subscriptionService } from "@/services/subscription.service";
+import { IUser, STATUS, GENDER } from "@/types";
+import { Search, UserPlus, Trash2, Edit, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/api-client";
 
 export default function TenantTeamPage() {
-  const [members, setMembers] = useState<IUser[]>(
-    MOCK_USERS.filter((u) => u.tenantId === "u-tenant-1")
-  );
-
+  const [members, setMembers] = useState<IUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [maxUsers, setMaxUsers] = useState(3);
   const [search, setSearch] = useState("");
+
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<IUser | null>(null);
 
@@ -35,15 +37,33 @@ export default function TenantTeamPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [gender, setGender] = useState<GENDER>(GENDER.MALE);
+  const [submitting, setSubmitting] = useState(false);
 
-  const metrics = MOCK_TENANT_METRICS;
-  const maxAllowedUsers = metrics.plan?.features.maxUsers || 15;
+  const fetchMembers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [usersRes, planRes] = await Promise.all([
+        userService.getUsers(search ? { searchTerm: search } : undefined),
+        subscriptionService.getMyPlan().catch(() => ({ data: null })),
+      ]);
 
-  const filtered = members.filter(
-    (m) =>
-      m.name.toLowerCase().includes(search.toLowerCase()) ||
-      m.email.toLowerCase().includes(search.toLowerCase())
-  );
+      setMembers(usersRes.data || []);
+      if (planRes.data?.plan?.features?.maxUsers) {
+        setMaxUsers(planRes.data.plan.features.maxUsers);
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, [search]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchMembers();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [fetchMembers]);
 
   const resetForm = () => {
     setName("");
@@ -54,10 +74,9 @@ export default function TenantTeamPage() {
   };
 
   const handleOpenInvite = () => {
-    // Business logic check from api.readme.md: Check maxUsers quota
-    if (members.length >= maxAllowedUsers) {
+    if (members.length >= maxUsers) {
       toast.error(
-        `User limit reached! Your subscription plan allows a maximum of ${maxAllowedUsers} users. Please upgrade your plan.`
+        `User limit reached! Your subscription plan allows a maximum of ${maxUsers} users. Please upgrade your plan.`
       );
       return;
     }
@@ -74,59 +93,70 @@ export default function TenantTeamPage() {
     setCreateModalOpen(true);
   };
 
-  const handleSaveMember = (e: React.FormEvent) => {
+  const handleSaveMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !email) {
       toast.error("Name and email are required");
       return;
     }
 
-    if (editingMember) {
-      setMembers((prev) =>
-        prev.map((m) =>
-          m._id === editingMember._id
-            ? { ...m, name, email, gender }
-            : m
-        )
-      );
-      toast.success("Team member details updated");
-    } else {
-      if (!password) {
-        toast.error("Temporary password is required for member login invitation");
-        return;
+    setSubmitting(true);
+    try {
+      if (editingMember) {
+        await userService.updateUser(editingMember._id, {
+          name,
+          email,
+          gender,
+        });
+        toast.success("Team member details updated");
+      } else {
+        if (!password) {
+          toast.error("Password is required for new member login credentials");
+          return;
+        }
+        await userService.createMember({
+          name,
+          email,
+          password,
+          gender,
+        });
+        toast.success(
+          `Team member invited! Automated credentials dispatched to ${email}.`
+        );
       }
-      const newMember: IUser = {
-        _id: `u-member-${Date.now()}`,
-        name,
-        email,
-        role: USER_ROLES.USER,
-        gender,
-        status: STATUS.ACTIVE,
-        verified: true,
-        tenantId: "u-tenant-1",
-        createdAt: new Date().toISOString(),
-      };
-      setMembers((prev) => [...prev, newMember]);
-      toast.success(
-        `Team member invited! Automated credentials sent to ${email}.`
-      );
+
+      setCreateModalOpen(false);
+      resetForm();
+      fetchMembers();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmitting(false);
     }
-
-    setCreateModalOpen(false);
-    resetForm();
   };
 
-  const handleToggleStatus = (id: string, currentStatus: STATUS) => {
+  const handleToggleStatus = async (id: string, currentStatus: STATUS) => {
     const nextStatus = currentStatus === STATUS.ACTIVE ? STATUS.INACTIVE : STATUS.ACTIVE;
-    setMembers((prev) =>
-      prev.map((m) => (m._id === id ? { ...m, status: nextStatus } : m))
-    );
-    toast.success(`Member status set to ${nextStatus}`);
+    try {
+      await userService.updateStatus(id, nextStatus);
+      toast.success(`Member status set to ${nextStatus}`);
+      setMembers((prev) =>
+        prev.map((m) => (m._id === id ? { ...m, status: nextStatus } : m))
+      );
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
   };
 
-  const handleDeleteMember = (id: string) => {
-    setMembers((prev) => prev.filter((m) => m._id !== id));
-    toast.success("Team member removed from organization");
+  const handleDeleteMember = async (id: string) => {
+    if (!confirm("Are you sure you want to remove this member from your organization?")) return;
+    try {
+      await userService.deleteUser(id);
+      toast.success("Team member removed from organization");
+      fetchMembers();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
   };
 
   return (
@@ -160,9 +190,9 @@ export default function TenantTeamPage() {
           <div className="text-xs text-slate-500 font-medium">
             Seats Used:{" "}
             <span className="font-bold text-slate-900">{members.length}</span> /{" "}
-            <span className="font-bold text-slate-900">{maxAllowedUsers}</span> Members
+            <span className="font-bold text-slate-900">{maxUsers}</span> Members
             <span className="ml-2 text-slate-400">
-              ({maxAllowedUsers - members.length} available)
+              ({Math.max(maxUsers - members.length, 0)} available)
             </span>
           </div>
         </CardContent>
@@ -183,51 +213,68 @@ export default function TenantTeamPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filtered.map((member) => (
-                  <tr key={member._id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-5 py-3.5">
-                      <div className="font-semibold text-slate-900">{member.name}</div>
-                      <div className="text-[11px] text-slate-500">{member.email}</div>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <RoleBadge role={member.role} />
-                    </td>
-                    <td className="px-4 py-3.5 capitalize text-slate-600">
-                      {member.gender || "male"}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <UserStatusBadge status={member.status} />
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleToggleStatus(member._id, member.status)}
-                          className="h-7 text-xs"
-                        >
-                          {member.status === STATUS.ACTIVE ? "Deactivate" : "Activate"}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleOpenEdit(member)}
-                          className="h-7 px-2 text-xs text-slate-600"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteMember(member._id)}
-                          className="h-7 px-2 text-xs text-rose-600 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-8 text-slate-400">
+                      <div className="flex items-center justify-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                        <span>Loading team members...</span>
                       </div>
                     </td>
                   </tr>
-                ))}
+                ) : members.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-8 text-slate-500">
+                      No team members found. Click &quot;Invite Member&quot; to add.
+                    </td>
+                  </tr>
+                ) : (
+                  members.map((member) => (
+                    <tr key={member._id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-5 py-3.5">
+                        <div className="font-semibold text-slate-900">{member.name}</div>
+                        <div className="text-[11px] text-slate-500">{member.email}</div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <RoleBadge role={member.role} />
+                      </td>
+                      <td className="px-4 py-3.5 capitalize text-slate-600">
+                        {member.gender || "male"}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <UserStatusBadge status={member.status} />
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleToggleStatus(member._id, member.status)}
+                            className="h-7 text-xs"
+                          >
+                            {member.status === STATUS.ACTIVE ? "Deactivate" : "Activate"}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenEdit(member)}
+                            className="h-7 px-2 text-xs text-slate-600"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteMember(member._id)}
+                            className="h-7 px-2 text-xs text-rose-600 hover:bg-rose-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -315,9 +362,14 @@ export default function TenantTeamPage() {
               <Button
                 type="submit"
                 size="sm"
+                disabled={submitting}
                 className="bg-indigo-600 hover:bg-indigo-700 text-white"
               >
-                {editingMember ? "Save Changes" : "Send Invitation"}
+                {submitting
+                  ? "Saving..."
+                  : editingMember
+                  ? "Save Changes"
+                  : "Send Invitation"}
               </Button>
             </DialogFooter>
           </form>

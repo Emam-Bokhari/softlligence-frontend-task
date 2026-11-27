@@ -1,14 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RoleBadge, UserStatusBadge } from "@/components/shared/status-badge";
-import { MOCK_USERS, MOCK_PROJECTS, MOCK_PLANS } from "@/lib/mock-data";
-import { USER_ROLES } from "@/types";
+import { userService } from "@/services/user.service";
+import { projectService } from "@/services/project.service";
+import { subscriptionService } from "@/services/subscription.service";
+import { IUser, IProject, ISubscriptionPlan, USER_ROLES } from "@/types";
 import {
   Building2,
   Users,
@@ -16,17 +18,48 @@ import {
   CreditCard,
   PlusCircle,
   ArrowRight,
+  Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/api-client";
 
 export default function AdminOverviewPage() {
-  const tenants = MOCK_USERS.filter((u) => u.role === USER_ROLES.TENANT);
-  const regularUsers = MOCK_USERS.filter((u) => u.role === USER_ROLES.USER);
+  const [users, setUsers] = useState<IUser[]>([]);
+  const [projects, setProjects] = useState<IProject[]>([]);
+  const [plans, setPlans] = useState<ISubscriptionPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [usersRes, projectsRes, plansRes] = await Promise.all([
+        userService.getUsers().catch(() => ({ data: [] })),
+        projectService.getProjects().catch(() => ({ data: [] })),
+        subscriptionService.getAllPlans().catch(() => ({ data: [] })),
+      ]);
+
+      setUsers(usersRes.data || []);
+      setProjects(projectsRes.data || []);
+      setPlans(plansRes.data || []);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const tenants = users.filter((u) => u.role === USER_ROLES.TENANT);
+  const regularUsers = users.filter((u) => u.role === USER_ROLES.USER);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Admin Overview"
-        description="System-wide performance, tenant distribution, and subscription statistics."
+        description="Live system-wide performance, tenant distribution, and subscription statistics."
       >
         <Button asChild className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs">
           <Link href="/admin/plans">
@@ -40,34 +73,32 @@ export default function AdminOverviewPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Active Tenants"
-          value={tenants.length}
+          value={loading ? "..." : tenants.length}
           description="Organizations onboarded"
           icon={Building2}
           iconColor="text-blue-600"
           bgColor="bg-blue-50"
-          trend={{ value: "+12% this month", isPositive: true }}
         />
         <StatCard
           title="Total Users"
-          value={MOCK_USERS.length}
+          value={loading ? "..." : users.length}
           description={`${regularUsers.length} team members`}
           icon={Users}
           iconColor="text-purple-600"
           bgColor="bg-purple-50"
-          trend={{ value: "+8 new", isPositive: true }}
         />
         <StatCard
           title="Platform Projects"
-          value={MOCK_PROJECTS.length}
+          value={loading ? "..." : projects.length}
           description="Across all organizations"
           icon={FolderGit2}
           iconColor="text-emerald-600"
           bgColor="bg-emerald-50"
         />
         <StatCard
-          title="Active Plans"
-          value={MOCK_PLANS.filter((p) => p.isActive).length}
-          description="Available for purchase"
+          title="Subscription Plans"
+          value={loading ? "..." : plans.filter((p) => p.isActive).length}
+          description="Configured active tiers"
           icon={CreditCard}
           iconColor="text-amber-600"
           bgColor="bg-amber-50"
@@ -84,7 +115,7 @@ export default function AdminOverviewPage() {
                 Recent Organizations & Users
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
-                Latest signups and active accounts across the system
+                Latest registered accounts in the system
               </CardDescription>
             </div>
             <Button variant="outline" size="sm" asChild className="text-xs">
@@ -94,37 +125,48 @@ export default function AdminOverviewPage() {
             </Button>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 border-y border-slate-100 font-semibold uppercase">
-                  <tr>
-                    <th className="px-5 py-3">Name</th>
-                    <th className="px-4 py-3">Role</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Registered</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {MOCK_USERS.slice(0, 5).map((user) => (
-                    <tr key={user._id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-5 py-3.5">
-                        <div className="font-semibold text-slate-900">{user.name}</div>
-                        <div className="text-[11px] text-slate-500">{user.email}</div>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <RoleBadge role={user.role} />
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <UserStatusBadge status={user.status} />
-                      </td>
-                      <td className="px-4 py-3.5 text-slate-500">
-                        {new Date(user.createdAt).toLocaleDateString()}
-                      </td>
+            {loading ? (
+              <div className="p-8 text-center text-slate-400 flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                <span>Loading users...</span>
+              </div>
+            ) : users.length === 0 ? (
+              <div className="p-8 text-center text-slate-400 text-xs">
+                No users found.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-500 border-y border-slate-100 font-semibold uppercase">
+                    <tr>
+                      <th className="px-5 py-3">Name</th>
+                      <th className="px-4 py-3">Role</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Registered</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {users.slice(0, 5).map((user) => (
+                      <tr key={user._id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-5 py-3.5">
+                          <div className="font-semibold text-slate-900">{user.name}</div>
+                          <div className="text-[11px] text-slate-500">{user.email}</div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <RoleBadge role={user.role} />
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <UserStatusBadge status={user.status} />
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-500">
+                          {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "Recent"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -139,25 +181,34 @@ export default function AdminOverviewPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {MOCK_PLANS.map((plan) => (
-              <div
-                key={plan._id}
-                className="p-3 rounded-lg border border-slate-100 bg-slate-50/60 hover:bg-slate-50 transition-colors space-y-1.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-sm text-slate-800">{plan.name}</span>
-                  <span className="text-xs font-bold text-indigo-600">
-                    ${plan.price}/{plan.duration}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">{plan.description}</p>
-                <div className="flex items-center gap-3 text-[11px] text-slate-600 pt-1 border-t border-slate-200/60">
-                  <span>Max Users: <strong>{plan.features.maxUsers}</strong></span>
-                  <span>•</span>
-                  <span>Max Proj: <strong>{plan.features.maxProjects}</strong></span>
-                </div>
+            {loading ? (
+              <div className="p-8 text-center text-slate-400 flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                <span>Loading plans...</span>
               </div>
-            ))}
+            ) : plans.length === 0 ? (
+              <div className="p-6 text-center text-slate-400 text-xs">No plans found.</div>
+            ) : (
+              plans.map((plan) => (
+                <div
+                  key={plan._id}
+                  className="p-3 rounded-lg border border-slate-100 bg-slate-50/60 hover:bg-slate-50 transition-colors space-y-1.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-sm text-slate-800">{plan.name}</span>
+                    <span className="text-xs font-bold text-indigo-600">
+                      ${plan.price}/{plan.duration}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 line-clamp-1">{plan.description}</p>
+                  <div className="flex items-center gap-3 text-[11px] text-slate-600 pt-1 border-t border-slate-200/60">
+                    <span>Max Users: <strong>{plan.features?.maxUsers || 0}</strong></span>
+                    <span>•</span>
+                    <span>Max Proj: <strong>{plan.features?.maxProjects || 0}</strong></span>
+                  </div>
+                </div>
+              ))
+            )}
             <Button variant="outline" size="sm" asChild className="w-full text-xs mt-2">
               <Link href="/admin/plans">Configure Plans & Limits</Link>
             </Button>

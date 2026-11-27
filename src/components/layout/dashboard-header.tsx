@@ -25,10 +25,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/lib/auth-context";
 
 export function DashboardHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const currentRole: USER_ROLES = pathname.startsWith("/admin")
@@ -38,11 +40,13 @@ export function DashboardHeader() {
     : USER_ROLES.USER;
 
   const roleLabel =
-    currentRole === USER_ROLES.SUPER_ADMIN
+    user?.role === USER_ROLES.SUPER_ADMIN || currentRole === USER_ROLES.SUPER_ADMIN
       ? "Super Admin"
-      : currentRole === USER_ROLES.TENANT
+      : user?.role === USER_ROLES.TENANT || currentRole === USER_ROLES.TENANT
       ? "Tenant Owner"
       : "Team Member";
+
+  const displayName = user?.name || roleLabel;
 
   const handleRoleSwitch = (target: "admin" | "tenant" | "user") => {
     if (target === "admin") router.push("/admin");
@@ -80,7 +84,7 @@ export function DashboardHeader() {
 
       {/* Right: Quick Role Switcher + Notification + User Menu */}
       <div className="flex items-center gap-3">
-        {/* Quick Role Switcher for instant testing */}
+        {/* Quick Role Switcher */}
         <div className="flex items-center bg-slate-100 p-1 rounded-lg text-xs font-medium border border-slate-200">
           <span className="text-[11px] text-slate-400 px-2 font-semibold hidden lg:inline">
             ROLE:
@@ -132,11 +136,11 @@ export function DashboardHeader() {
           <DropdownMenuTrigger asChild>
             <button className="flex items-center gap-2 p-1 pl-2 rounded-lg hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-all">
               <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
-                {roleLabel.charAt(0)}
+                {displayName.charAt(0)}
               </div>
               <div className="text-left hidden sm:block">
                 <span className="text-xs font-semibold text-slate-800 block leading-none">
-                  {roleLabel}
+                  {displayName}
                 </span>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
@@ -163,10 +167,7 @@ export function DashboardHeader() {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => {
-                toast.success("Signed out successfully");
-                router.push("/login");
-              }}
+              onClick={logout}
               className="text-rose-600 focus:text-rose-600 cursor-pointer text-xs"
             >
               <LogOut className="w-3.5 h-3.5 mr-2" /> Sign Out

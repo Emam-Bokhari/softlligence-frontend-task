@@ -1,28 +1,46 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
-import { MOCK_PROJECTS } from "@/lib/mock-data";
+import { projectService } from "@/services/project.service";
 import { IProject, PROJECT_STATUS } from "@/types";
-import { Search, Users } from "lucide-react";
+import { Search, Users, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/api-client";
 
 export default function AdminProjectsPage() {
-  const [projects] = useState<IProject[]>(MOCK_PROJECTS);
+  const [projects, setProjects] = useState<IProject[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const filtered = projects.filter((p) => {
-    const matchesSearch =
-      p.title.toLowerCase().includes(search.toLowerCase()) ||
-      (p.description || "").toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "all" || p.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const fetchProjects = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: any = {};
+      if (search) params.searchTerm = search;
+      if (statusFilter !== "all") params.status = statusFilter;
+
+      const res = await projectService.getProjects(params);
+      setProjects(res.data || []);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, [search, statusFilter]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchProjects();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [fetchProjects]);
 
   return (
     <div className="space-y-6">
@@ -59,45 +77,56 @@ export default function AdminProjectsPage() {
       </Card>
 
       {/* Projects List */}
-      <div className="space-y-3">
-        {filtered.map((proj) => {
-          const tenant =
-            typeof proj.tenantId === "object" ? proj.tenantId : { name: "Acme Corp" };
-          return (
-            <Card key={proj._id} className="border-slate-200 hover:border-slate-300 transition-colors">
-              <CardContent className="p-5">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="space-y-1 max-w-xl">
-                    <div className="flex items-center gap-2.5">
-                      <h3 className="font-bold text-sm text-slate-900">{proj.title}</h3>
-                      <ProjectStatusBadge status={proj.status} />
+      {loading ? (
+        <div className="p-12 text-center text-slate-400 flex items-center justify-center gap-2">
+          <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+          <span>Loading projects...</span>
+        </div>
+      ) : projects.length === 0 ? (
+        <div className="p-12 text-center text-slate-500 text-sm">
+          No projects found across the platform.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {projects.map((proj) => {
+            const tenant =
+              typeof proj.tenantId === "object" ? proj.tenantId : { name: "Tenant Org" };
+            return (
+              <Card key={proj._id} className="border-slate-200 hover:border-slate-300 transition-colors">
+                <CardContent className="p-5">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1 max-w-xl">
+                      <div className="flex items-center gap-2.5">
+                        <h3 className="font-bold text-sm text-slate-900">{proj.title}</h3>
+                        <ProjectStatusBadge status={proj.status} />
+                      </div>
+                      <p className="text-xs text-slate-500">{proj.description}</p>
+                      <div className="flex items-center gap-4 text-xs text-slate-400 pt-1">
+                        <span>
+                          Tenant: <strong className="text-slate-700">{tenant?.name || "Acme"}</strong>
+                        </span>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-1 text-slate-600">
+                          <Users className="w-3.5 h-3.5" />
+                          {proj.assignedUsers?.length || 0} assigned member(s)
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-500">{proj.description}</p>
-                    <div className="flex items-center gap-4 text-xs text-slate-400 pt-1">
-                      <span>
-                        Tenant: <strong className="text-slate-700">{tenant.name}</strong>
-                      </span>
-                      <span>•</span>
-                      <span className="inline-flex items-center gap-1 text-slate-600">
-                        <Users className="w-3.5 h-3.5" />
-                        {proj.assignedUsers.length} assigned member(s)
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="w-full md:w-56 space-y-1.5 shrink-0">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500 font-medium">Progress</span>
-                      <span className="font-bold text-slate-800">{proj.progress}%</span>
+                    <div className="w-full md:w-56 space-y-1.5 shrink-0">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-500 font-medium">Progress</span>
+                        <span className="font-bold text-slate-800">{proj.progress}%</span>
+                      </div>
+                      <Progress value={proj.progress} className="h-2" />
                     </div>
-                    <Progress value={proj.progress} className="h-2" />
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

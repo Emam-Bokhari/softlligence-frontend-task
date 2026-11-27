@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,45 +16,59 @@ import {
 } from "@/components/ui/dialog";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
-import { MOCK_PROJECTS, MOCK_TENANT_METRICS } from "@/lib/mock-data";
-import { IProject, PROJECT_STATUS } from "@/types";
-import { Search, Sliders } from "lucide-react";
+import { projectService } from "@/services/project.service";
+import { subscriptionService } from "@/services/subscription.service";
+import { IProject, IPlanUsageMetrics, PROJECT_STATUS } from "@/types";
+import { Search, Sliders, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/api-client";
 
 export default function UserProjectsPage() {
-  // Scoped to current member (u-member-1)
-  const [projects, setProjects] = useState<IProject[]>(
-    MOCK_PROJECTS.filter((p) =>
-      p.assignedUsers.some((u) => {
-        const id = typeof u === "object" ? u._id : u;
-        return id === "u-member-1";
-      })
-    )
-  );
+  const [projects, setProjects] = useState<IProject[]>([]);
+  const [metrics, setMetrics] = useState<IPlanUsageMetrics | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  // Progress Dialog State
+  // Progress Dialog State (PATCH /projects/:id/progress)
   const [progressModalOpen, setProgressModalOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<IProject | null>(null);
   const [progressVal, setProgressVal] = useState(0);
+  const [submittingProgress, setSubmittingProgress] = useState(false);
 
-  const metrics = MOCK_TENANT_METRICS;
+  const fetchProjects = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: any = {};
+      if (search) params.searchTerm = search;
+      if (statusFilter !== "all") params.status = statusFilter;
 
-  const filtered = projects.filter((p) => {
-    const matchesSearch =
-      p.title.toLowerCase().includes(search.toLowerCase()) ||
-      (p.description || "").toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === "all" || p.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+      const [projRes, planRes] = await Promise.all([
+        projectService.getProjects(params).catch(() => ({ data: [] })),
+        subscriptionService.getMyPlan().catch(() => ({ data: null })),
+      ]);
+
+      setProjects(projRes.data || []);
+      setMetrics(planRes.data);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, [search, statusFilter]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchProjects();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [fetchProjects]);
 
   const handleOpenProgress = (proj: IProject) => {
-    // Check plan quota permission: canUpdateProgress
-    if (!metrics.plan?.features.canUpdateProgress) {
+    if (metrics?.plan && !metrics.plan.features?.canUpdateProgress) {
       toast.error(
-        "Your organization's subscription plan does not allow progress updates. Please contact your administrator."
+        "Your organization's subscription plan does not allow progress updates. Please contact your tenant manager."
       );
       return;
     }
@@ -63,28 +77,25 @@ export default function UserProjectsPage() {
     setProgressModalOpen(true);
   };
 
-  const handleSaveProgress = () => {
+  const handleSaveProgress = async () => {
     if (!selectedProject) return;
 
-    let newStatus = selectedProject.status;
-    if (progressVal === 100) {
-      newStatus = PROJECT_STATUS.COMPLETED;
-    } else if (progressVal > 0 && selectedProject.status === PROJECT_STATUS.PLANNING) {
-      newStatus = PROJECT_STATUS.IN_PROGRESS;
+    setSubmittingProgress(true);
+    try {
+      const res = await projectService.updateProgress(selectedProject._id, {
+        progress: progressVal,
+      });
+
+      toast.success(
+        res.message || `Progress updated to ${progressVal}%!`
+      );
+      setProgressModalOpen(false);
+      fetchProjects();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSubmittingProgress(false);
     }
-
-    setProjects((prev) =>
-      prev.map((p) =>
-        p._id === selectedProject._id
-          ? { ...p, progress: progressVal, status: newStatus }
-          : p
-      )
-    );
-
-    toast.success(
-      `Progress updated to ${progressVal}%! Status transitioned to ${newStatus}.`
-    );
-    setProgressModalOpen(false);
   };
 
   return (
@@ -122,46 +133,57 @@ export default function UserProjectsPage() {
       </Card>
 
       {/* Project Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filtered.map((proj) => (
-          <Card key={proj._id} className="border-slate-200 flex flex-col justify-between">
-            <CardContent className="p-5 space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="space-y-1">
-                  <h3 className="font-bold text-base text-slate-900">{proj.title}</h3>
-                  <p className="text-xs text-slate-500 line-clamp-2">
-                    {proj.description || "No project description provided."}
-                  </p>
+      {loading ? (
+        <div className="p-12 text-center text-slate-400 flex items-center justify-center gap-2">
+          <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+          <span>Loading your assigned projects...</span>
+        </div>
+      ) : projects.length === 0 ? (
+        <div className="p-12 text-center text-slate-500 text-sm">
+          No assigned projects found matching your criteria.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {projects.map((proj) => (
+            <Card key={proj._id} className="border-slate-200 flex flex-col justify-between">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <h3 className="font-bold text-base text-slate-900">{proj.title}</h3>
+                    <p className="text-xs text-slate-500 line-clamp-2">
+                      {proj.description || "No project description provided."}
+                    </p>
+                  </div>
+                  <ProjectStatusBadge status={proj.status} />
                 </div>
-                <ProjectStatusBadge status={proj.status} />
-              </div>
 
-              {/* Progress */}
-              <div className="space-y-1.5 pt-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500 font-medium">Task Completion</span>
-                  <span className="font-bold text-slate-800">{proj.progress}%</span>
+                {/* Progress */}
+                <div className="space-y-1.5 pt-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-500 font-medium">Task Completion</span>
+                    <span className="font-bold text-slate-800">{proj.progress}%</span>
+                  </div>
+                  <Progress value={proj.progress} className="h-2" />
                 </div>
-                <Progress value={proj.progress} className="h-2" />
-              </div>
-            </CardContent>
+              </CardContent>
 
-            <div className="p-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-xs text-slate-500">
-                Last updated: {new Date(proj.createdAt).toLocaleDateString()}
-              </span>
-              <Button
-                size="sm"
-                onClick={() => handleOpenProgress(proj)}
-                className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
-              >
-                <Sliders className="w-3.5 h-3.5 mr-1.5" />
-                Update Progress
-              </Button>
-            </div>
-          </Card>
-        ))}
-      </div>
+              <div className="p-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
+                <span className="text-xs text-slate-500">
+                  {proj.createdAt ? `Created ${new Date(proj.createdAt).toLocaleDateString()}` : "Active"}
+                </span>
+                <Button
+                  size="sm"
+                  onClick={() => handleOpenProgress(proj)}
+                  className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                >
+                  <Sliders className="w-3.5 h-3.5 mr-1.5" />
+                  Update Progress
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {/* Progress Slider Modal (PATCH /projects/:id/progress) */}
       <Dialog open={progressModalOpen} onOpenChange={setProgressModalOpen}>
@@ -179,7 +201,7 @@ export default function UserProjectsPage() {
               <span className="text-4xl font-extrabold text-indigo-600">{progressVal}%</span>
               <p className="text-xs text-slate-400 mt-1">
                 {progressVal === 100
-                  ? "Marking as 100% will set status to Completed"
+                  ? "Marking as 100% will automatically transition status to Completed"
                   : progressVal > 0
                   ? "Status will be set to In Progress"
                   : "Status remains in Planning"}
@@ -213,10 +235,11 @@ export default function UserProjectsPage() {
             </Button>
             <Button
               size="sm"
+              disabled={submittingProgress}
               onClick={handleSaveProgress}
               className="bg-indigo-600 hover:bg-indigo-700 text-white"
             >
-              Submit Progress
+              {submittingProgress ? "Submitting..." : "Submit Progress"}
             </Button>
           </DialogFooter>
         </DialogContent>

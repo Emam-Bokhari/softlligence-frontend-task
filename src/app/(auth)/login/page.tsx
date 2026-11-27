@@ -9,15 +9,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { ArrowRight, Lock, Mail, Sparkles } from "lucide-react";
+import { ArrowRight, Lock, Mail, Sparkles, Loader2 } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { getErrorMessage } from "@/lib/api-client";
+import { USER_ROLES } from "@/types";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
       toast.error("Please enter email and password");
@@ -25,27 +29,29 @@ export default function LoginPage() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      // Auto-route by email demo for testing
-      if (email.includes("admin")) {
-        toast.success("Welcome, Administrator!");
+    try {
+      const user = await login(email, password);
+      toast.success(`Welcome back, ${user.name}!`);
+
+      if (user.role === USER_ROLES.SUPER_ADMIN || user.role === USER_ROLES.ADMIN) {
         router.push("/admin");
-      } else if (email.includes("jane") || email.includes("tenant")) {
-        toast.success("Welcome back, Tenant Manager!");
+      } else if (user.role === USER_ROLES.TENANT) {
         router.push("/tenant");
       } else {
-        toast.success("Welcome back, Team Member!");
         router.push("/user");
       }
-    }, 600);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const fillDemoRole = (role: "admin" | "tenant" | "user") => {
     if (role === "admin") {
-      setEmail("admin@platform.com");
-      setPassword("Admin@1234");
-      toast.info("Filled Admin demo credentials");
+      setEmail("admin@gmail.com");
+      setPassword("Admin@123");
+      toast.info("Filled Super Admin credentials");
     } else if (role === "tenant") {
       setEmail("jane@acmeworks.io");
       setPassword("Tenant@1234");
@@ -70,7 +76,7 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">
-          {/* Quick Role Fillers for easy testing */}
+          {/* Quick Role Fillers */}
           <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 mb-2">
               <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
@@ -82,7 +88,7 @@ export default function LoginPage() {
                 onClick={() => fillDemoRole("admin")}
                 className="px-2 py-1 text-xs font-medium rounded bg-white hover:bg-purple-50 text-purple-700 border border-slate-200 shadow-2xs transition-colors"
               >
-                Admin
+                Super Admin
               </button>
               <button
                 type="button"
@@ -110,7 +116,7 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
-                placeholder="name@company.com"
+                placeholder="admin@gmail.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="pl-9 text-sm"
@@ -151,7 +157,7 @@ export default function LoginPage() {
               htmlFor="remember"
               className="text-xs font-medium text-slate-600 cursor-pointer"
             >
-              Remember this device for 30 days
+              Remember this device
             </Label>
           </div>
         </CardContent>
@@ -162,8 +168,15 @@ export default function LoginPage() {
             className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
             disabled={loading}
           >
-            {loading ? "Signing in..." : "Sign In"}
-            <ArrowRight className="w-4 h-4 ml-1.5" />
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Signing in...
+              </>
+            ) : (
+              <>
+                Sign In <ArrowRight className="w-4 h-4 ml-1.5" />
+              </>
+            )}
           </Button>
 
           <div className="text-center text-xs text-slate-600">
