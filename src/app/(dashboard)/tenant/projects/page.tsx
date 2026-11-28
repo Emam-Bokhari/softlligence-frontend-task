@@ -18,14 +18,14 @@ import {
 } from "@/components/ui/dialog";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
-import { projectService } from "@/services/project.service";
-import { userService } from "@/services/user.service";
-import { subscriptionService } from "@/services/subscription.service";
+import { projectService } from "@/services/Project";
+import { userService } from "@/services/User";
+import { subscriptionService } from "@/services/Subscription";
 import { IProject, IUser, IPlanUsageMetrics, IProjectActivity, PROJECT_STATUS } from "@/types";
 import { Plus, Search, Edit, Trash2, Sliders, Users, Loader2, History, Clock, Eye } from "lucide-react";
 import { ProjectDetailsDialog } from "@/components/shared/project-details-dialog";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function TenantProjectsPage() {
   const [projects, setProjects] = useState<IProject[]>([]);

@@ -3,15 +3,15 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { IUser } from "@/types";
-import { clearAuthTokens, getAccessToken, setAuthTokens } from "./api-client";
-import { authService } from "@/services/auth.service";
-import { userService } from "@/services/user.service";
+import { clearAuthTokens, getAccessToken, setAuthTokens } from "./utils";
+import { loginUser, logoutFromCookie } from "@/services/Auth";
+import { getProfile } from "@/services/User";
 
 interface AuthContextType {
   user: IUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<IUser>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   setUser: React.Dispatch<React.SetStateAction<IUser | null>>;
 }
@@ -33,8 +33,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const res = await userService.getProfile();
-      if (res.data) {
+      const res = await getProfile();
+      if (res && res.data) {
         setUser(res.data);
         localStorage.setItem("currentUser", JSON.stringify(res.data));
       }
@@ -62,7 +62,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (email: string, password: string): Promise<IUser> => {
     setLoading(true);
     try {
-      const res = await authService.login({ email, password });
+      const res = await loginUser({ email, password });
+      if (!res?.success || !res?.data) {
+        throw new Error(res?.message || "Invalid email or password");
+      }
+
       const { token, refreshToken, data: userData } = res.data;
 
       setAuthTokens(token, refreshToken);
@@ -75,7 +79,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await logoutFromCookie();
+    } catch {
+      // ignore
+    }
     clearAuthTokens();
     setUser(null);
     router.push("/login");

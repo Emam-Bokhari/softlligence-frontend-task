@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
-import { projectService } from "@/services/project.service";
+import { projectService } from "@/services/Project";
 import { IProject, IProjectActivity } from "@/types";
 import {
   Loader2,

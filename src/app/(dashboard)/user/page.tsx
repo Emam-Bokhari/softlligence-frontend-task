@@ -9,8 +9,8 @@ import { DemoAccountsBanner } from "@/components/shared/demo-accounts-banner";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { projectService } from "@/services/project.service";
-import { analyticsService } from "@/services/analytics.service";
+import { projectService } from "@/services/Project";
+import { analyticsService } from "@/services/Analytics";
 import { IProject, IUserStats } from "@/types";
 import {
   CheckSquare,
@@ -23,7 +23,7 @@ import {
   Layers,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 
 export default function UserOverviewPage() {

@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { ArrowRight, Lock, Mail, Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 import { USER_ROLES } from "@/types";
 
 

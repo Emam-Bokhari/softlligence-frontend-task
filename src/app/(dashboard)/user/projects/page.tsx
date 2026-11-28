@@ -16,13 +16,13 @@ import {
 } from "@/components/ui/dialog";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
-import { projectService } from "@/services/project.service";
-import { subscriptionService } from "@/services/subscription.service";
+import { projectService } from "@/services/Project";
+import { subscriptionService } from "@/services/Subscription";
 import { IProject, IPlanUsageMetrics, IProjectActivity, PROJECT_STATUS } from "@/types";
 import { Search, Sliders, Loader2, History, Clock, Eye } from "lucide-react";
 import { ProjectDetailsDialog } from "@/components/shared/project-details-dialog";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function UserProjectsPage() {
   const [projects, setProjects] = useState<IProject[]>([]);

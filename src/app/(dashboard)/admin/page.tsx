@@ -8,8 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { RoleBadge, UserStatusBadge } from "@/components/shared/status-badge";
 import { DemoAccountsBanner } from "@/components/shared/demo-accounts-banner";
-import { analyticsService } from "@/services/analytics.service";
-import { subscriptionService } from "@/services/subscription.service";
+import { analyticsService } from "@/services/Analytics";
+import { subscriptionService } from "@/services/Subscription";
 import { IAdminStats, ISubscriptionPlan } from "@/types";
 import {
   Building2,
@@ -26,7 +26,7 @@ import {
   PauseCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function AdminOverviewPage() {
   const [stats, setStats] = useState<IAdminStats | null>(null);

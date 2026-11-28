@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Lock, Save } from "lucide-react";
-import { userService } from "@/services/user.service";
-import { authService } from "@/services/auth.service";
-import { getErrorMessage } from "@/lib/api-client";
+import { userService } from "@/services/User";
+import { authService } from "@/services/Auth";
+import { getErrorMessage } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 
 export default function AdminSettingsPage() {

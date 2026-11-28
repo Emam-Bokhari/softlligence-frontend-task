@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { ArrowRight, Lock, Mail, User, Building2, Loader2 } from "lucide-react";
-import { authService } from "@/services/auth.service";
-import { getErrorMessage } from "@/lib/api-client";
+import { authService } from "@/services/Auth";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function SignupPage() {
   const router = useRouter();

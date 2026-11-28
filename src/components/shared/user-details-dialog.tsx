@@ -9,7 +9,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { RoleBadge, UserStatusBadge } from "@/components/shared/status-badge";
-import { userService } from "@/services/user.service";
+import { userService } from "@/services/User";
 import { IUser, ISubscriptionPlan } from "@/types";
 import { Loader2, Mail, Calendar, Building2, CreditCard, CheckCircle2, XCircle, User as UserIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

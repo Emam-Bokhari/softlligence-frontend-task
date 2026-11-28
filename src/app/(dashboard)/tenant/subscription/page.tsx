@@ -6,11 +6,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { QuotaMeter } from "@/components/shared/quota-meter";
 import { SubscriptionStatusBadge } from "@/components/shared/status-badge";
-import { subscriptionService } from "@/services/subscription.service";
+import { subscriptionService } from "@/services/Subscription";
 import { ISubscriptionPlan, IPlanUsageMetrics, SUBSCRIPTION_STATUS } from "@/types";
 import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function TenantSubscriptionPage() {
   const [plans, setPlans] = useState<ISubscriptionPlan[]>([]);

@@ -8,12 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProjectStatusBadge } from "@/components/shared/status-badge";
 import { Progress } from "@/components/ui/progress";
-import { projectService } from "@/services/project.service";
+import { projectService } from "@/services/Project";
 import { IProject, PROJECT_STATUS } from "@/types";
 import { Search, Users, Loader2, Eye } from "lucide-react";
 import { ProjectDetailsDialog } from "@/components/shared/project-details-dialog";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function AdminProjectsPage() {
   const [projects, setProjects] = useState<IProject[]>([]);

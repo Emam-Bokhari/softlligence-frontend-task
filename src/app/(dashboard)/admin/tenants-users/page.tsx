@@ -16,13 +16,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { userService } from "@/services/user.service";
-import { subscriptionService } from "@/services/subscription.service";
+import { userService } from "@/services/User";
+import { subscriptionService } from "@/services/Subscription";
 import { IUser, ISubscriptionPlan, STATUS, SUBSCRIPTION_STATUS, USER_ROLES } from "@/types";
 import { Search, Loader2, Eye } from "lucide-react";
 import { UserDetailsDialog } from "@/components/shared/user-details-dialog";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<IUser[]>([]);

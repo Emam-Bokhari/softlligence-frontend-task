@@ -1,274 +1,260 @@
-# ReSellBD - Client
+# SaaSFlow - Multi-Tenant SaaS Management Platform
 
-ReSellBD is a modern, responsive web application designed for buying and selling second-hand products. This repository contains the complete frontend client of the ReSellBD platform, built with Next.js 15 App Router, TypeScript, Redux Toolkit, and Tailwind CSS.
+## Project Overview
 
----
+SaaSFlow is a scalable, modern multi-tenant SaaS frontend application built with Next.js, React, and TypeScript. The platform delivers a multi-role portal designed for enterprise SaaS architectures, supporting Super Admin, Tenant Administrator, and Standard User roles.
 
-## Table of Contents
-
-- [Overview](#overview)
-- [Key Features](#key-features)
-- [Tech Stack](#tech-stack)
-- [Project Architecture and Folder Structure](#project-architecture-and-folder-structure)
-- [Environment Variables](#environment-variables)
-- [Getting Started and Installation](#getting-started-and-installation)
-- [Available Scripts](#available-scripts)
-- [API and Service Architecture](#api-and-service-architecture)
-- [Role-Based Access Control and Route Protection](#role-based-access-control-and-route-protection)
-- [Contributing](#contributing)
-- [Contact and Support](#contact-and-support)
-- [License](#license)
-
----
-
-## Overview
-
-ReSellBD provides a peer-to-peer marketplace that empowers individuals to list pre-owned items, discover affordable second-hand goods, and manage transactions seamlessly. The frontend client is architected for optimal performance, accessibility, search engine indexing, and real-time state synchronization.
-
----
+The application incorporates complete authentication workflows, organization and team collaboration features, project management modules, subscription tier governance, resource quota monitoring, and data visualization dashboards.
 
 ## Key Features
 
-### Public Marketplace
-- Product Catalog: Browse verified second-hand items across multiple categories with pagination.
-- Advanced Search and Filtering: Real-time search by keyword, category classification, and condition.
-- Detailed Product Pages: High-resolution image views, pricing details, seller information, and item condition reports.
-- Wishlist System: Save favorite products with persistent client-side storage.
+### Role Based Access Control
 
-### Buyer and Seller Features
-- Product Listing Management: Create, update, and remove second-hand product listings.
-- Order and Purchase History: Track ordered items, transaction statuses, and invoice overviews.
-- Sales Tracking: Review incoming purchase requests and sales transactions.
-- User Profile: Manage account details, shipping information, and personal preferences.
+* **Super Admin Portal**: Platform analytics, subscription plan setup, global project monitoring, tenant and user administration, and system configurations.
+* **Tenant Admin Portal**: Organization project workspaces, team member invitations and management, subscription tier oversight, resource usage tracking, and company settings.
+* **User Portal**: Personal and assigned project boards, task tracking, and personal profile management.
 
-### Admin Dashboard
-- Analytics Overview: Visual charts and metric tracking for platform revenue, user growth, and active listings powered by Recharts.
-- User Administration: Monitor registered users, update permissions, and restrict accounts violating guidelines.
-- Content and Blog Management: Create, edit, and publish community articles and platform updates.
-- Inquiries and Newsletter: View customer contact messages and manage newsletter subscriber lists.
+### Authentication and Security
 
-### Security and State Architecture
-- Custom Authentication: Secure session management via JWT tokens stored in HTTP cookies.
-- Protected Middleware: Route-level access enforcement based on authenticated roles (User vs. Admin).
-- Global State Management: Redux Toolkit combined with Redux Persist for reliable user sessions and wishlist synchronization.
+* Email and password authentication with JWT authorization.
+* Cookie-based session storage (`accessToken` & `refreshToken`) with Next.js Server Actions.
+* User account registration and email verification flows.
+* Password recovery and password reset mechanisms.
+* Protected dashboard routes with Next.js Edge Middleware (`src/middleware.ts`) validating roles and preventing unauthorized access.
 
----
+### Operations and Management
 
-## Tech Stack
+* **Project Management**: Project creation, status tracking, member assignment, progress updates, activity timeline logs, and detailed inspection dialogs.
+* **Team and User Administration**: Member invitations, status controls (active/blocked), role assignments, and profile management.
+* **Plan and Subscription Control**: Tier features, pricing configurations, feature toggles, and active plan quota enforcement.
+* **Analytics and Resource Tracking**: Visual performance metrics using charts, status indicators, and resource quota meters.
 
-### Core Framework and Language
-- Next.js 15 (App Router with Server and Client Components)
-- React 19
-- TypeScript
+## Technology Stack
 
-### UI and Styling
-- Tailwind CSS
-- Radix UI Primitives / Shadcn UI Component System
-- Lucide React (Component Icons)
-- Sonner (Toast Notifications)
-- Recharts (Analytical Charts and Visualizations)
+### Frontend Architecture
 
-### State Management and Forms
-- Redux Toolkit
-- Redux Persist
-- React Hook Form
-- Zod (Schema Validation)
-- @hookform/resolvers
+* **Next.js 15**: Server Components and Server Actions architecture using App Router.
+* **React 19**: Modern declarative UI library.
+* **TypeScript**: Static typing and interface contracts across all layers.
 
-### Utilities and Networking
-- Native Fetch with Server Actions and Service Abstractions
-- jwt-decode (Token Parsing)
-- moment-timezone (Date and Time Formatting)
-- clsx and tailwind-merge (Dynamic Class Handling)
+### Styling and User Interface
 
----
+* **Tailwind CSS**: Utility-first styling framework with CSS variables.
+* **Radix UI**: Accessible, unstyled component primitives including dialogs, dropdowns, tooltips, select menus, and accordions.
+* **Lucide React and React Icons**: Component-based vector icons.
+* **Sonner**: Toast notifications for user actions and API responses.
 
-## Project Architecture and Folder Structure
+### State and Form Management
+
+* **React Auth Context**: Centralized session and authentication state with synchronized cookie & local storage.
+* **Redux Toolkit and Redux Persist**: State management infrastructure.
+* **React Hook Form**: Performant form handling.
+* **Zod**: Schema validation for inputs and requests.
+
+### Data Visualization and Table Management
+
+* **TanStack Table**: Headless data table architecture for filtering, sorting, and pagination.
+* **Recharts**: Charting library for analytics and dashboard visualization.
+
+### Networking and API Communication
+
+* **Next.js Server Actions & Native Fetch**: Modular server-side API services utilizing Next.js `fetch` caching and tag-based on-demand revalidation (`revalidateTag`).
+* **Next.js Cookies (`next/headers`)**: Secure server-side cookie management for access tokens.
+* **JWT Decode**: Server-side and client-side token payload decoding.
+
+## Folder Structure
 
 ```
-resellbd-client/
-├── public/                         # Static assets, branding, and images
-├── src/
-│   ├── app/                        # Next.js App Router (Layouts and Pages)
-│   │   ├── (WithCommonLayout)/     # Layout with persistent Navbar and Footer
-│   │   │   ├── (home)/             # Marketplace landing page
-│   │   │   ├── aboutUs/            # Platform story and information
-│   │   │   ├── blogs/              # Blog listing and single article pages
-│   │   │   ├── category/           # Category-filtered product pages
-│   │   │   ├── checkout/           # Order placement and checkout workflow
-│   │   │   ├── contactUs/          # Customer inquiry and support page
-│   │   │   ├── faq/                # Frequently asked questions
-│   │   │   ├── products/           # Main product directory and detail pages
-│   │   │   └── wishlist/           # User wishlist overview
-│   │   ├── (WithDashboardLayout)/  # Dedicated dashboard layout with navigation drawer
-│   │   │   ├── admin/              # Admin dashboard pages (Analytics, Users, Blogs, Contacts)
-│   │   │   └── user/               # User dashboard pages (Products, Orders, Sales, Profile)
-│   │   ├── cancelled/              # Payment cancellation callback page
-│   │   ├── failed/                 # Payment failure callback page
-│   │   ├── success/                # Payment success callback page
-│   │   ├── login/                  # User login authentication page
-│   │   ├── register/               # User registration page
-│   │   ├── profile/                # Direct profile navigation route
-│   │   ├── globals.css             # Tailwind and global CSS styles
-│   │   ├── layout.tsx              # Root HTML wrapper with Redux and Theme providers
-│   │   └── not-found.tsx           # Custom 404 page
-│   ├── assets/                     # Graphical assets and static vector illustrations
-│   ├── components/                 # Modular React components
-│   │   ├── modules/                # Feature modules (Auth, Blog, Category, Checkout, Dashboard, Products)
-│   │   ├── shared/                 # Reusable shared components (Navbar, Footer, Container, NavigationLink)
-│   │   └── ui/                     # Primitives (Dialog, Dropdown, Table, Input, Button, Accordion)
-│   ├── constants/                  # Application constants and static configuration
-│   ├── hooks/                      # Custom React hooks
-│   ├── lib/                        # Helper utilities (cn class merger, date formatting)
-│   ├── providers/                  # Application-wide context and Redux store providers
-│   ├── redux/                      # Redux Toolkit store, persist setup, and feature slices
-│   │   ├── features/               # Slices (authSlice, wishlistSlice, getToken)
-│   │   ├── hooks.ts                # Typed useDispatch and useSelector hooks
-│   │   └── store.ts                # Redux store configuration
-│   ├── services/                   # Modular API service layer
-│   │   ├── Analytics/              # Dashboard metrics and reports
-│   │   ├── Auth/                   # Login, register, current user session retrieval
-│   │   ├── Blog/                   # Blog CRUD operations
-│   │   ├── Contact/                # Contact form submissions and inquiries
-│   │   ├── NewsLetter/             # Newsletter subscription services
-│   │   ├── Order/                  # Order placement and transaction history
-│   │   ├── Product/                # Product queries and listing mutations
-│   │   └── User/                   # User profile and account administration
-│   ├── types/                      # TypeScript type interfaces and declarations
-│   └── middleware.ts               # Next.js edge middleware for route protection
-├── .env.example                    # Template for environment configuration
-├── next.config.ts                  # Next.js build configuration
-├── package.json                    # Project dependencies and operational scripts
-├── tsconfig.json                   # TypeScript compiler options
-└── README.md                       # Comprehensive project documentation
+task-frontend/
+  public/
+    Static assets and branding resources
+  src/
+    app/
+      (auth)/
+        forget-password/
+        login/
+        reset-password/
+        signup/
+        verify-email/
+      (dashboard)/
+        admin/
+          plans/
+          projects/
+          settings/
+          tenants-users/
+        tenant/
+          projects/
+          settings/
+          subscription/
+          team/
+        user/
+          projects/
+          settings/
+      globals.css
+      layout.tsx
+      not-found.tsx
+      page.tsx
+    components/
+      layout/
+        dashboard-header.tsx
+        dashboard-sidebar.tsx
+      shared/
+        demo-accounts-banner.tsx
+        logo.tsx
+        page-header.tsx
+        project-details-dialog.tsx
+        quota-meter.tsx
+        stat-card.tsx
+        status-badge.tsx
+        user-details-dialog.tsx
+      ui/
+    hooks/
+    lib/
+      auth-context.tsx
+      constants.ts
+      utils.ts
+    middleware.ts
+    providers/
+      Providers.tsx
+    services/
+      Analytics/
+        index.ts
+      Auth/
+        index.ts
+      Project/
+        index.ts
+      Subscription/
+        index.ts
+      User/
+        index.ts
+      index.ts
+    types/
+  .env.example
+  components.json
+  eslint.config.mjs
+  next.config.ts
+  package.json
+  postcss.config.mjs
+  tsconfig.json
+  README.md
 ```
 
----
-
-## Environment Variables
-
-To protect your system security, never commit real credentials, sensitive secrets, or production database URLs to public repositories.
-
-Create a `.env.local` file in the root directory and configure the variables using the placeholder formats below:
-
-```env
-# Backend REST API Base URL
-NEXT_PUBLIC_BASE_API=enter your backend api base url here
-```
-
----
-
-## Getting Started and Installation
+## Installation Guideline
 
 ### Prerequisites
 
-Ensure the following tools are installed on your machine:
-- Node.js (version 18.18.0 or later recommended)
-- npm, yarn, or pnpm
-- Git
+* Node.js version 18.18.0 or higher
+* npm, yarn, or pnpm package manager
+* Running instance of the SaaSFlow backend service
 
-### Installation Steps
+### Step 1: Clone the Repository
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Emam-Bokhari/ReSellBD-Client-.git
-   ```
+```bash
+git clone https://github.com/Emam-Bokhari/softlligence-frontend-task.git
+cd softlligence-frontend-task
+```
 
-2. Navigate into the project directory:
-   ```bash
-   cd ReSellBD-Client-
-   ```
+### Step 2: Install Dependencies
 
-3. Install project dependencies:
-   ```bash
-   npm install
-   ```
+```bash
+npm install
+```
 
-4. Configure environment variables:
-   Copy the example file and update the placeholders with your target endpoints:
-   ```bash
-   cp .env.example .env.local
-   ```
-   Open `.env.local` and set `NEXT_PUBLIC_BASE_API` to your active backend server address (for example, `http://localhost:5000/api/v1` during local development).
+### Step 3: Configure Environment Variables
 
-5. Start the development server:
-   ```bash
-   npm run dev
-   ```
+Create a `.env` file in the root directory by duplicating `.env.example`:
 
-6. Open the application:
-   Navigate to `http://localhost:3000` in your web browser.
+```bash
+cp .env.example .env
+```
 
----
+Open `.env` and configure your backend endpoint:
+
+```env
+NEXT_PUBLIC_BASE_API=http://localhost:5000/api/v1
+```
+
+For production deployment, update the variable to your live backend endpoint:
+
+```env
+NEXT_PUBLIC_BASE_API=https://your-production-backend.com/api/v1
+```
+
+### Step 4: Run the Development Server
+
+```bash
+npm run dev
+```
+
+The application will be accessible at:
+
+```
+http://localhost:3000
+```
+
+### Step 5: Build for Production
+
+To create an optimized production build:
+
+```bash
+npm run build
+```
+
+To run the production build locally:
+
+```bash
+npm run start
+```
 
 ## Available Scripts
 
-The following scripts are defined in `package.json` for development and production workflows:
+* `npm run dev`: Starts the Next.js development server with hot reloading.
+* `npm run build`: Generates the production build.
+* `npm run start`: Runs the built application in production mode.
+* `npm run lint`: Runs ESLint checks across the codebase.
 
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Runs the development server with Hot Module Replacement (HMR) on port 3000 |
-| `npm run build` | Compiles and optimizes the application for production deployment |
-| `npm run start` | Starts the production server using the compiled build artifacts |
-| `npm run lint` | Runs ESLint to check for code quality and syntax issues |
+## Demo Accounts
 
----
+For demonstration and testing purposes, pre-configured accounts can be used:
 
-## API and Service Architecture
+* **Super Admin**:
+  * Email: `admin@gmail.com`
+  * Password: `Admin@123`
+  * Route: `/admin`
 
-All client interactions with the backend are structured inside `src/services/` to keep UI components decoupled from network logic:
+* **Tenant Admin (1)**:
+  * Email: `moshfiqurrahman16@gmail.com`
+  * Password: `hello@123`
+  * Route: `/tenant`
 
-- Auth Service (`src/services/Auth`): Handles user registration, authentication, token storage, and session validation.
-- Product Service (`src/services/Product`): Handles product retrieval, single item details, category filters, and listing creation/updates.
-- Order Service (`src/services/Order`): Initiates checkouts, tracks purchase orders, and records sales history.
-- Analytics Service (`src/services/Analytics`): Retrieves overview statistics, revenue charts, and transaction counts for the admin dashboard.
-- Blog Service (`src/services/Blog`): Fetches blog posts, manages article drafts, and updates content.
-- Newsletter and Contact Services (`src/services/NewsLetter`, `src/services/Contact`): Manages customer feedback submissions and email newsletter subscriptions.
-- User Service (`src/services/User`): Facilitates user profile updates and admin-level account management.
+* **Tenant Admin (2)**:
+  * Email: `moshfiqurrahman37@gmail.com`
+  * Password: `Password123!`
+  * Route: `/tenant`
 
----
+* **Team Member**:
+  * Email: `studentemam@gmail.com`
+  * Password: `team@123`
+  * Route: `/user`
 
-## Role-Based Access Control and Route Protection
+## API Services Architecture
 
-Route protection is managed by `src/middleware.ts` running at the Next.js edge:
+The application adopts a modular, Server-Action-driven architecture inspired by the BornoBihar pattern located in `src/services/`. Key architectural features include:
 
-- Public Routes: Accessible to all visitors without authentication (Home, Products, Categories, Blogs, About Us, Contact Us, FAQ, Login, Register).
-- User Protected Routes: Requires valid authentication (`/user/*`, `/checkout`, `/profile`, `/user/dashboard/products`, `/user/dashboard/orders/*`).
-- Admin Protected Routes: Requires admin role credentials (`/admin/*`, `/admin/dashboard/*`, user administration, platform content management).
+* **Domain-Driven Modular Folders**: Each entity has its own dedicated directory with an `index.ts` containing Server Actions (`"use server"`).
+  * `Auth/index.ts`: Handles login, registration, email verification, password reset, token decoding (`getCurrentUser`), and cookie management (`logoutFromCookie`).
+  * `Project/index.ts`: Handles CRUD operations for workspace projects, progress tracking, and activity audit logs with `revalidateTag("PROJECT")`.
+  * `User/index.ts`: Manages team member creation, user status updates, subscription assignments, and profile updates with `revalidateTag("USER")`.
+  * `Subscription/index.ts`: Handles tier plans, plan purchases, usage metrics (`/my-plan`), and feature toggling with `revalidateTag("SUBSCRIPTION")`.
+  * `Analytics/index.ts`: Retrieves platform overview stats for Super Admin, Tenant Admin, and Team Members.
+* **Server-Side Cookie Management**: Seamlessly extracts and passes `accessToken` via `cookies()` from `next/headers` using standard `Authorization: Bearer <token>` headers.
+* **Tag-Based Cache Invalidation**: Employs Next.js `revalidateTag` on all create/update/delete mutations to ensure cached data stays synchronized across server and client components.
+* **Role-Based Edge Route Protection**: Next.js Middleware (`src/middleware.ts`) automatically validates user tokens and roles directly from cookies, guarding `/admin`, `/tenant`, and `/user` dashboards.
 
-Unauthenticated attempts to access protected routes are automatically redirected to `/login` with a `redirectPath` query parameter to return users to their intended destination after logging in.
+## Contact Information
 
----
-
-## Contributing
-
-1. Fork the repository.
-2. Create a feature branch:
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-3. Commit your changes:
-   ```bash
-   git commit -m "Add feature description"
-   ```
-4. Push to the branch:
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-5. Open a Pull Request for review.
-
----
-
-## Contact and Support
-
-For questions, issues, or feedback regarding ReSellBD, please reach out through the following channels:
-
-- Email: moshfiqurrahman37@gmail.com
-- GitHub: https://github.com/Emam-Bokhari
-- Linkedin: www.linkedin.com/in/moshfiqurrahman37
-
----
-
-## License
-
-This project is licensed under the MIT License.
+* Developer: Moshfiqur Rahman
+* Email: moshfiqurrahman37@gmail.com
+* GitHub: https://github.com/Emam-Bokhari
+* Repository: https://github.com/Emam-Bokhari/softlligence-frontend-task
+* LinkedIn: https://www.linkedin.com/in/moshfiqurrahman37

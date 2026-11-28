@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { KeyRound, RefreshCw, ArrowRight, Loader2 } from "lucide-react";
-import { authService } from "@/services/auth.service";
-import { getErrorMessage, setAuthTokens } from "@/lib/api-client";
+import { authService } from "@/services/Auth";
+import { getErrorMessage, setAuthTokens } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 
 function VerifyEmailContent() {

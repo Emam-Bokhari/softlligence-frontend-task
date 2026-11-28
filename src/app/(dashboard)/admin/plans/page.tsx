@@ -16,11 +16,11 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { subscriptionService } from "@/services/subscription.service";
+import { subscriptionService } from "@/services/Subscription";
 import { ISubscriptionPlan, PLAN_DURATION } from "@/types";
 import { Edit, Plus, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function AdminPlansPage() {
   const [plans, setPlans] = useState<ISubscriptionPlan[]>([]);

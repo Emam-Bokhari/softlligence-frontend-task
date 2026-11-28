@@ -16,13 +16,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { UserStatusBadge, RoleBadge } from "@/components/shared/status-badge";
-import { userService } from "@/services/user.service";
-import { subscriptionService } from "@/services/subscription.service";
+import { userService } from "@/services/User";
+import { subscriptionService } from "@/services/Subscription";
 import { IUser, STATUS, GENDER } from "@/types";
 import { Search, UserPlus, Trash2, Edit, Loader2, Eye } from "lucide-react";
 import { UserDetailsDialog } from "@/components/shared/user-details-dialog";
 import { toast } from "sonner";
-import { getErrorMessage } from "@/lib/api-client";
+import { getErrorMessage } from "@/lib/utils";
 
 export default function TenantTeamPage() {
   const [members, setMembers] = useState<IUser[]>([]);
