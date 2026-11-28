@@ -14,6 +14,10 @@ const roleBasedPrivateRoutes: Record<string, RegExp[]> = {
   ADMIN: [/^\/admin/],
   TENANT: [/^\/tenant/],
   USER: [/^\/user/],
+  super_admin: [/^\/admin/],
+  admin: [/^\/admin/],
+  tenant: [/^\/tenant/],
+  user: [/^\/user/],
 };
 
 export const middleware = async (request: NextRequest) => {
@@ -39,12 +43,13 @@ export const middleware = async (request: NextRequest) => {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
+  const role = userInfo.role?.toLowerCase();
+
   // 2. Already logged in, accessing auth route or root "/"
   if (isAuthRoute || pathname === "/") {
-    const role = userInfo.role;
-    if (role === "SUPER_ADMIN" || role === "ADMIN") {
+    if (role === "super_admin" || role === "admin") {
       return NextResponse.redirect(new URL("/admin", request.url));
-    } else if (role === "TENANT") {
+    } else if (role === "tenant") {
       return NextResponse.redirect(new URL("/tenant", request.url));
     } else {
       return NextResponse.redirect(new URL("/user", request.url));
@@ -52,16 +57,15 @@ export const middleware = async (request: NextRequest) => {
   }
 
   // 3. Role-based protection for dashboard routes
-  const role = userInfo.role;
   if (role && roleBasedPrivateRoutes[role]) {
     const allowed = roleBasedPrivateRoutes[role].some((pattern) => pattern.test(pathname));
     if (allowed) {
       return NextResponse.next();
     }
 
-    if (role === "SUPER_ADMIN" || role === "ADMIN") {
+    if (role === "super_admin" || role === "admin") {
       return NextResponse.redirect(new URL("/admin", request.url));
-    } else if (role === "TENANT") {
+    } else if (role === "tenant") {
       return NextResponse.redirect(new URL("/tenant", request.url));
     } else {
       return NextResponse.redirect(new URL("/user", request.url));
